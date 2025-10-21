@@ -25,6 +25,13 @@ inside_test_sandbox(fn; kwargs...) = Pkg.test(; test_fn = fn, kwargs...)
         @test occursin(r"Status `.+Manifest\.toml`", output)
         @test occursin(r"Testing Running tests...", output)
         @test occursin(r"Testing Example tests passed", output)
+
+        io = Base.BufferStream()
+        Pkg.test("Example"; io = io, quiet = true)
+        closewrite(io)
+        output = read(io, String)
+        @test !occursin("Status `", output)
+        @test occursin(r"Testing Example tests passed", output)
     end
 end
 

@@ -4152,15 +4152,17 @@ function precompile_and_run_tests!(
         run_ctx::Context, pkg::PackageSpec, source_path::String,
         coverage::Union{Bool, AbstractString}, julia_args::Cmd,
         pkgs_errored::Vector{Tuple{String, Base.Process}};
-        run_subprocess,
+        run_subprocess, quiet::Bool = false,
     )
-    status(
-        run_ctx.env, run_ctx.registries;
-        mode = PKGMODE_COMBINED,
-        io = run_ctx.io,
-        ignore_indent = false,
-        show_usagetips = false,
-    )
+    if !quiet
+        status(
+            run_ctx.env, run_ctx.registries;
+            mode = PKGMODE_COMBINED,
+            io = run_ctx.io,
+            ignore_indent = false,
+            show_usagetips = false,
+        )
+    end
     flags = gen_subprocess_flags(source_path; coverage, julia_args)
 
     if should_autoprecompile()
@@ -4184,13 +4186,14 @@ end
 function run_sandboxed_tests!(
         ctx::Context, pkg::PackageSpec, source_path::String, test_args::Cmd,
         coverage::Union{Bool, AbstractString}, julia_args::Cmd, test_fn,
-        pkgs_errored::Vector{Tuple{String, Base.Process}}
+        pkgs_errored::Vector{Tuple{String, Base.Process}}; quiet::Bool = false
     )
     test_fn !== nothing && test_fn()
     sandbox_ctx = Context(; io = ctx.io)
     precompile_and_run_tests!(
         sandbox_ctx, pkg, source_path, coverage, julia_args, pkgs_errored;
         run_subprocess = (io, flags) -> run_test_subprocess(io, flags, source_path, test_args; with_threads = true),
+        quiet,
     )
     return
 end
@@ -4201,7 +4204,8 @@ function test(
         test_fn = nothing,
         force_latest_compatible_version::Bool = false,
         allow_earlier_backwards_compatible_versions::Bool = true,
-        allow_reresolve::Bool = true
+        allow_reresolve::Bool = true,
+        quiet::Bool = false
     )
     Pkg.instantiate(ctx; allow_autoprecomp = false) # do precomp later within sandbox
 
@@ -4251,6 +4255,7 @@ function test(
             precompile_and_run_tests!(
                 test_ctx, pkg, source_path, coverage, julia_args, pkgs_errored;
                 run_subprocess = (io, flags) -> run_test_subprocess_in_env(io, flags, source_path, test_args),
+                quiet,
             )
             continue
         end
@@ -4279,7 +4284,7 @@ function test(
         ) do
             run_sandboxed_tests!(
                 ctx, pkg, source_path, test_args,
-                coverage, julia_args, test_fn, pkgs_errored,
+                coverage, julia_args, test_fn, pkgs_errored; quiet,
             )
         end
     end
