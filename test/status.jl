@@ -195,12 +195,12 @@ end
         Pkg.add("Markdown")
         Pkg.add(name = "JSON", version = "0.18.0")
         Pkg.develop("Example")
-        Pkg.add(url = "https://github.com/00vareladavid/Unregistered.jl")
+        Pkg.add(url = UNREGISTERED_URL)
         Pkg.status(; io = io)
         @test occursin(r"Status `.+Project\.toml`", readline(io))
         @test occursin(r"\[7876af07\] Example\s*v\d\.\d\.\d\s*`.+`", readline(io))
         @test occursin(r"\[682c06a0\] JSON\s*v0.18.0", readline(io))
-        @test occursin(r"\[dcb67f36\] Unregistered\s*v\d\.\d\.\d\s*`https://github\.com/00vareladavid/Unregistered\.jl#master`", readline(io))
+        @test occursin(r"\[dcb67f36\] Unregistered\s*v\d\.\d\.\d\s*`file://.+Unregistered#\w+`", readline(io))
         @test occursin(r"\[d6f4376e\] Markdown", readline(io))
     end
     ## status warns when package not installed
