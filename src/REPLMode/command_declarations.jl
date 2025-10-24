@@ -1079,7 +1079,7 @@ compound_declarations = [
                         gc [-v|--verbose]
                     """,
                 :api => """
-                        Pkg.gc(; verbose::Bool=false, force::Bool=false, io::IO=stderr)
+                        Pkg.gc(; verbose::Bool=false, force::Bool=false, collect_unused_for::Union{Period, Nothing}=nothing, io::IO=stderr)
                     """,
                 """
                 Free disk space by deleting the packages, artifacts, repos and scratch spaces that are not used by
@@ -1093,6 +1093,9 @@ compound_declarations = [
                     """,
                 :api => """
                     Only the user depot (the first entry in the depot path) is collected unless `force=true`.
+
+                    Set `collect_unused_for` to a `Period` (e.g. `Day(30)`) to treat manifests that have not been used
+                    for longer than that as obsolete, so that they no longer keep packages installed.
                     """,
                 """
                 Garbage collection also runs automatically, at most once a week. To disable that, set the environment
