@@ -323,6 +323,9 @@ In this case, the workspaces are "merged" with a single manifest being stored al
 !!! compat
     Workspaces require Julia 1.12+.
 
+!!! warn Projects located using symbolic links
+    When a project in a workspace is activated and you try to load a package, Pkg recursively searches directories higher up for the Manifest.toml that sits alonside the root Project.toml for the workspace. Pkg reads the Manifest.toml to determine the location of the requested package code. If, however, you activate the child project using a symbolic link, you break the lookup mechanism, causing the package manager to complain that the package you seek cannot be found. If you must use a symbolic link, such as "symlink/to/project_dir", be sure to wrap it as real path, as in `Pkg.activate(realdir("symlink/to/project_dir"))`.
+
 ### The `[extras]` section (legacy)
 
 !!! warning
