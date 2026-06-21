@@ -3613,10 +3613,24 @@ function up_resolve!(
     return new_git
 end
 
+# Whether a package version might provide extensions, determined from the registry's
+# weak dependencies without needing the package source. Used when scoping which sources
+# must be downloaded so the shared manifest still records extension info correctly.
+function pkg_may_have_extensions(registries::Vector{Registry.RegistryInstance}, pkg::PackageSpec)
+    pkg.version isa VersionNumber || return true
+    for reg in registries
+        reg_pkg = get(reg, pkg.uuid, nothing)
+        isnothing(reg_pkg) && continue
+        info = Registry.registry_info(reg, reg_pkg)
+        any(((vr, wd),) -> pkg.version ∈ vr && !isempty(wd), info.weak_deps) && return true
+    end
+    return false
+end
+
 function up(
         ctx::Context, pkgs::Vector{PackageSpec}, level::UpgradeLevel;
         skip_writing_project::Bool = false, preserve::Union{Nothing, PreserveLevel} = nothing,
-        lazy::Bool = false
+        lazy::Bool = false, download_loadable_only::Bool = false
     )
 
     requested_pkgs = pkgs
@@ -3625,6 +3639,22 @@ function up(
     if lazy
         new_apply = Set{UUID}()
         lazy_fixups_from_projectfile!(ctx)
+    elseif download_loadable_only
+        # Resolve the whole workspace so the shared manifest stays consistent, but only
+        # fetch sources for the active project's loadable dependencies. Sources are also
+        # kept for packages that may provide extensions (so the manifest records their weak
+        # deps and extensions) and for packages tracked by path or repo (sources are local).
+        loadable_uuids = Set{UUID}(pkg.uuid for pkg in load_all_deps_loadable(ctx.env))
+        manifest_pkgs = load_all_deps(ctx.env)
+        source_pkgs = filter(manifest_pkgs) do pkg
+            pkg.uuid in loadable_uuids && return true
+            is_tracking_registry(pkg) || return true
+            return pkg_may_have_extensions(ctx.registries, pkg)
+        end
+        artifact_pkgs = filter(pkg -> pkg.uuid in loadable_uuids, manifest_pkgs)
+        new_apply = download_source(ctx, source_pkgs)
+        fixups_from_projectfile!(ctx)
+        download_artifacts(ctx, artifact_pkgs; julia_version = ctx.julia_version)
     else
         new_apply = download_source(ctx)
         fixups_from_projectfile!(ctx)
