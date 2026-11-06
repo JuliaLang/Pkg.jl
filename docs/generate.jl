@@ -52,7 +52,7 @@ function generate()
     println(io, "## `app` commands")
     foreach(command -> generate(io, command), ["app add", "app develop", "app relink", "app remove", "app status", "app update"])
     println(io, "## Other commands")
-    foreach(command -> generate(io, command), ["activate", "gc", "help", "instantiate", "precompile", "redo", "resolve", "status", "undo"])
+    foreach(command -> generate(io, command), ["activate", "du", "gc", "help", "instantiate", "precompile", "redo", "resolve", "status", "undo"])
     # write to file
     write(joinpath(@__DIR__, "src", "repl.md"), seekstart(io))
     return
