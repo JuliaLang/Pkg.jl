@@ -1211,7 +1211,7 @@ function handle_repo_add!(ctx::Context, pkg::PackageSpec; fetched_branches::Set{
 
     repo_cache_path = add_repo_cache_path(repo_source::String)
     freshly_cloned = !ispath(repo_cache_path)
-    return let repo_source = repo_source
+    return let repo_source = repo_source::String
         # The type-assertions below are necessary presumably due to julia#36454
         LibGit2.with(GitTools.ensure_clone(ctx.io, repo_cache_path, repo_source::String; isbare = true, depth = 1)) do repo
             repo_source_typed = repo_source::Union{Nothing, String}
