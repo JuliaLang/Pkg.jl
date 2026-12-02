@@ -1260,7 +1260,7 @@ end
 @testset "artifacts for non package project" begin
     temp_pkg_dir() do tmpdir
         artifacts_toml = joinpath(tmpdir, "Artifacts.toml")
-        cp(joinpath(@__DIR__, "test_packages", "ArtifactInstallation", "Artifacts.toml"), artifacts_toml)
+        copy_test_fixture(joinpath(@__DIR__, "test_packages", "ArtifactInstallation", "Artifacts.toml"), artifacts_toml)
         Pkg.activate(tmpdir)
         cts_hash = artifact_hash("collapse_the_symlink", artifacts_toml)
         @test !artifact_exists(cts_hash)
@@ -1371,7 +1371,7 @@ end
     withenv("BINARYPROVIDER_COPYDEREF" => "true", "JULIA_PKG_IGNORE_HASHES" => "true") do
         temp_pkg_dir() do tmpdir
             artifacts_toml = joinpath(tmpdir, "Artifacts.toml")
-            cp(joinpath(@__DIR__, "test_packages", "ArtifactInstallation", "Artifacts.toml"), artifacts_toml)
+            copy_test_fixture(joinpath(@__DIR__, "test_packages", "ArtifactInstallation", "Artifacts.toml"), artifacts_toml)
             Pkg.activate(tmpdir)
             cts_real_hash = create_artifact() do dir
                 local meta = Pkg.Artifacts.artifact_meta("collapse_the_symlink", artifacts_toml)

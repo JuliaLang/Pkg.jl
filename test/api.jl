@@ -519,7 +519,7 @@ end
         mktempdir() do tempdir
             # Copy the yanked test environment
             test_env_dir = joinpath(tempdir, "yanked_test")
-            cp(joinpath(@__DIR__, "manifest", "yanked"), test_env_dir)
+            copy_test_fixture(joinpath(@__DIR__, "manifest", "yanked"), test_env_dir)
             Pkg.activate(test_env_dir)
 
             @testset "status shows yanked packages" begin

@@ -992,7 +992,7 @@ end
 @testset "test instantiate with sources with only rev" begin
     isolate() do
         mktempdir() do dir
-            cp(joinpath(@__DIR__, "test_packages", "sources_only_rev", "Project.toml"), joinpath(dir, "Project.toml"))
+            copy_test_fixture(joinpath(@__DIR__, "test_packages", "sources_only_rev", "Project.toml"), joinpath(dir, "Project.toml"))
             cd(dir) do
                 with_current_env() do
                     @test !isfile("Manifest.toml")

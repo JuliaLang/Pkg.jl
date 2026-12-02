@@ -95,7 +95,7 @@ end
         @testset "OldOnly1: `SomePkg = \"=0.1.0\"`" begin
             mktempdir() do tmp_dir
                 test_package = joinpath(tmp_dir, "OldOnly1")
-                cp(joinpath(test_package_parent_dir, "OldOnly1"), test_package; force = true)
+                Utils.copy_test_fixture(joinpath(test_package_parent_dir, "OldOnly1"), test_package; force = true)
                 Utils.isolate(loaded_depot = true) do
                     Pkg.activate(test_package)
                     Pkg.instantiate()
@@ -120,7 +120,7 @@ end
         @testset "OldOnly2: `SomePkg = \"0.1\"`" begin
             mktempdir() do tmp_dir
                 test_package = joinpath(tmp_dir, "OldOnly2")
-                cp(joinpath(test_package_parent_dir, "OldOnly2"), test_package; force = true)
+                Utils.copy_test_fixture(joinpath(test_package_parent_dir, "OldOnly2"), test_package; force = true)
                 Utils.isolate(loaded_depot = true) do
                     Pkg.activate(test_package)
                     Pkg.instantiate()
@@ -154,7 +154,7 @@ end
         @testset "BothOldAndNew: `SomePkg = \"0.1, 0.2\"`" begin
             mktempdir() do tmp_dir
                 test_package = joinpath(tmp_dir, "BothOldAndNew")
-                cp(joinpath(test_package_parent_dir, "BothOldAndNew"), test_package; force = true)
+                Utils.copy_test_fixture(joinpath(test_package_parent_dir, "BothOldAndNew"), test_package; force = true)
                 Utils.isolate(loaded_depot = true) do
                     Pkg.activate(test_package)
                     Pkg.instantiate()
@@ -181,7 +181,7 @@ end
         @testset "NewOnly: `SomePkg = \"0.2\"`" begin
             mktempdir() do tmp_dir
                 test_package = joinpath(tmp_dir, "NewOnly")
-                cp(joinpath(test_package_parent_dir, "NewOnly"), test_package; force = true)
+                Utils.copy_test_fixture(joinpath(test_package_parent_dir, "NewOnly"), test_package; force = true)
                 Utils.isolate(loaded_depot = true) do
                     Pkg.activate(test_package)
                     # The `[compat]` entry for the `[extras]` package constrains the
@@ -213,7 +213,7 @@ end
         @testset "DirectDepWithoutCompatEntry" begin
             mktempdir() do tmp_dir
                 test_package = joinpath(tmp_dir, "DirectDepWithoutCompatEntry")
-                cp(joinpath(test_package_parent_dir, "DirectDepWithoutCompatEntry"), test_package; force = true)
+                Utils.copy_test_fixture(joinpath(test_package_parent_dir, "DirectDepWithoutCompatEntry"), test_package; force = true)
 
                 # Because this test involves instantiating a project that has
                 # a direct dependency that does not have a `[compat]` entry,
