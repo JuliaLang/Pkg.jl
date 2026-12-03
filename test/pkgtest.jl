@@ -375,7 +375,7 @@ end
 temp_pkg_dir() do project_path
     @testset "test should instantiate" begin
         mktempdir() do dir
-            cp(joinpath(@__DIR__, "test_packages", "UnregisteredWithProject"), joinpath(dir, "UnregisteredWithProject"))
+            copy_test_fixture(joinpath(@__DIR__, "test_packages", "UnregisteredWithProject"), joinpath(dir, "UnregisteredWithProject"))
             cd(joinpath(dir, "UnregisteredWithProject")) do
                 with_current_env() do
                     Pkg.add("Test") # test https://github.com/JuliaLang/Pkg.jl/issues/324
@@ -398,7 +398,7 @@ end
 @testset "Pkg.test process failure" begin
     temp_pkg_dir() do project_path
         mktempdir() do dir
-            cp(joinpath(@__DIR__, "test_packages", "TestFailure"), joinpath(dir, "TestFailure"))
+            copy_test_fixture(joinpath(@__DIR__, "test_packages", "TestFailure"), joinpath(dir, "TestFailure"))
             cd(joinpath(dir, "TestFailure")) do
                 with_current_env() do
                     Sys.isunix() && @testset "signal: KILL" begin

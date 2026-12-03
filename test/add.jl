@@ -754,7 +754,7 @@ end
         mktempdir() do tempdir
             empty_package = UUID("26187899-7657-4a90-a2f6-e79e0214bedc")
             path = joinpath(tempdir, "EmptyPackage")
-            cp(joinpath(@__DIR__, "test_packages", "EmptyPackage"), path)
+            copy_test_fixture(joinpath(@__DIR__, "test_packages", "EmptyPackage"), path)
             write(joinpath(path, "test"), "a file\n")
             git_init_and_commit(path)
             Pkg.add(path = path)
@@ -847,7 +847,7 @@ end
             # A shared source environment with a registered, a git-tracked and a dev'd package.
             repo = git_init_package(tempdir, joinpath(@__DIR__, "test_packages", "EmptyPackage"))
             devd = joinpath(tempdir, "SimplePackage")
-            cp(joinpath(@__DIR__, "test_packages", "SimplePackage"), devd)
+            copy_test_fixture(joinpath(@__DIR__, "test_packages", "SimplePackage"), devd)
             src = joinpath(DEPOT_PATH[1], "environments", "srcenv")
             Pkg.activate(src)
             Pkg.add("Example")

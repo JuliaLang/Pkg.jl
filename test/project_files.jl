@@ -45,7 +45,7 @@ end
     dir = joinpath(@__DIR__, "manifest", "unpruned")
     isolate(loaded_depot = true) do
         mktempdir() do tmp
-            cp(dir, joinpath(tmp, "unpruned"))
+            copy_test_fixture(dir, joinpath(tmp, "unpruned"))
             Pkg.activate(joinpath(tmp, "unpruned"))
             Pkg.resolve()
             @test !occursin("Crayons", read(joinpath(tmp, "unpruned", "Manifest.toml"), String))
@@ -192,7 +192,7 @@ end
 @testset "targets should survive add/rm" begin
     temp_pkg_dir() do project_path
         cd_tempdir() do tmpdir
-            cp(joinpath(@__DIR__, "project", "good", "pkg.toml"), "Project.toml")
+            copy_test_fixture(joinpath(@__DIR__, "project", "good", "pkg.toml"), "Project.toml")
             mkdir("src")
             touch("src/Pkg.jl")
             targets = deepcopy(Pkg.Types.read_project("Project.toml").targets)

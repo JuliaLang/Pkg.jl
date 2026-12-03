@@ -10,7 +10,7 @@ using UUIDs
 using Sockets
 
 export temp_pkg_dir, cd_tempdir, isinstalled, write_build, with_current_env,
-    with_temp_env, with_pkg_env, git_init_and_commit, copy_test_package,
+    with_temp_env, with_pkg_env, git_init_and_commit, copy_test_package, copy_test_fixture,
     git_init_package, add_this_pkg, TEST_SIG, TEST_PKG, isolate, LOADED_DEPOT,
     list_tarball_files, recursive_rm_cov_files, copy_this_pkg_cache, make_file_url,
     http_server, stalling_http_server, run_in_subprocess, packages_loaded_since
@@ -513,13 +513,19 @@ end
 function git_init_package(tmp, path)
     base = basename(path)
     pkgpath = joinpath(tmp, base)
-    cp(path, pkgpath)
+    copy_test_fixture(path, pkgpath)
     git_init_and_commit(pkgpath)
     return pkgpath
 end
 
-function ensure_test_package_user_writable(dir)
-    for (root, _, files) in walkdir(dir)
+# `path` is a copy of a test fixture, as a file or a directory. The fixtures are
+# read-only in an installed Julia and `cp` preserves that.
+function ensure_test_package_user_writable(path)
+    if !isdir(path)
+        chmod(path, filemode(path) | 0o200)
+        return
+    end
+    for (root, _, files) in walkdir(path)
         chmod(root, filemode(root) | 0o200 | 0o100)
 
         for file in files
@@ -530,10 +536,15 @@ function ensure_test_package_user_writable(dir)
     return
 end
 
+# `cp` for a fixture from the test directory that the test, or Pkg, then writes to
+function copy_test_fixture(src::AbstractString, dst::AbstractString; kwargs...)
+    cp(src, dst; kwargs...)
+    ensure_test_package_user_writable(dst)
+    return dst
+end
+
 function copy_test_package(tmpdir::String, name::String; use_pkg = true)
-    target = joinpath(tmpdir, name)
-    cp(joinpath(@__DIR__, "test_packages", name), target)
-    ensure_test_package_user_writable(target)
+    target = copy_test_fixture(joinpath(@__DIR__, "test_packages", name), joinpath(tmpdir, name))
     use_pkg || return target
 
     # The known Pkg UUID, and whatever UUID we're currently using for testing

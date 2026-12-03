@@ -403,7 +403,7 @@ using Test
             isolate(loaded_depot = true) do
                 mktempdir() do tmp
                     rot13 = joinpath(tmp, "Rot13.jl")
-                    cp(joinpath(@__DIR__, "test_packages", "Rot13.jl"), rot13)
+                    copy_test_fixture(joinpath(@__DIR__, "test_packages", "Rot13.jl"), rot13)
                     Pkg.Apps.develop(path = rot13)
                     exe = joinpath(first(DEPOT_PATH), "bin", "juliarot13")
                     # Pretend that the app was installed with a julia that juliaup has removed since

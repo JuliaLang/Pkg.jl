@@ -14,7 +14,7 @@ function reference_manifest_isolated_test(f, dir::String; v1::Bool = false)
     return try
         # Copy entire directory structure to preserve paths that tests expect
         env_dir = joinpath(temp_base_dir, dir)
-        cp(source_env_dir, env_dir)
+        copy_test_fixture(source_env_dir, env_dir)
 
         env_manifest = joinpath(env_dir, "Manifest.toml")
 

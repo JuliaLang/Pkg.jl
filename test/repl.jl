@@ -1009,7 +1009,7 @@ end
                             # Test an unregistered package
                             p1_path = joinpath(@__DIR__, "test_packages", "UnregisteredWithProject")
                             p1_new_path = joinpath(tmp, "UnregisteredWithProject")
-                            cp(p1_path, p1_new_path)
+                            copy_test_fixture(p1_path, p1_new_path)
                             Pkg.REPLMode.pkgstr("develop $(p1_new_path)")
                             Pkg.REPLMode.pkgstr("build; precompile")
                             @test realpath(Base.find_package("UnregisteredWithProject")) == realpath(joinpath(p1_new_path, "src", "UnregisteredWithProject.jl"))
@@ -1464,7 +1464,7 @@ end
     temp_pkg_dir() do project_path
         cd(project_path) do
             mktempdir() do tmp
-                cp(joinpath(@__DIR__, "test_packages", "BigProject"), joinpath(tmp, "BigProject"))
+                copy_test_fixture(joinpath(@__DIR__, "test_packages", "BigProject"), joinpath(tmp, "BigProject"))
                 cd(joinpath(tmp, "BigProject"))
                 with_current_env() do
                     # the command below also tests multiline input
