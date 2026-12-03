@@ -171,6 +171,50 @@ end
     end
 end
 
+# issue #4959
+@testset "auto-gc runs at most once a week" begin
+    temp_pkg_dir() do project_path
+        with_temp_env() do
+            depot = Pkg.depots1()
+            marker = Pkg.last_gc_path(depot)
+            ctx = Pkg.Types.Context(; io = IOBuffer())
+            ran_gc() = occursin("running Pkg.gc()", String(take!(ctx.io)))
+            # `_auto_gc` caches per process; emptying simulates a new process
+            new_process() = empty!(Pkg.DEPOT_LAST_GC_TIMESTAMPS)
+            old = Pkg._auto_gc_enabled[]
+            Pkg._auto_gc_enabled[] = true
+            try
+                # A depot without a record starts the clock instead of collecting
+                new_process()
+                Pkg._auto_gc(ctx)
+                @test !ran_gc()
+                @test isfile(marker)
+
+                # More than a week since the last gc: collect, and record it
+                week_ago = time() - 8 * 24 * 60 * 60
+                f = Base.Filesystem.open(marker, Base.Filesystem.JL_O_WRONLY)
+                try
+                    Base.Filesystem.futime(f, week_ago, week_ago)
+                finally
+                    close(f)
+                end
+                new_process()
+                Pkg._auto_gc(ctx)
+                @test ran_gc()
+                @test time() - mtime(marker) < 60 * 60
+
+                # A new process sees the record and does not collect again
+                new_process()
+                Pkg._auto_gc(ctx)
+                @test !ran_gc()
+            finally
+                Pkg._auto_gc_enabled[] = old
+                new_process()
+            end
+        end
+    end
+end
+
 if isdefined(Base.Filesystem, :delayed_delete_ref)
     @testset "Pkg.gc for delayed deletes" begin
         # a temporary depot, so that `gc` does not collect the depot the tests run with

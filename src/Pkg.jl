@@ -1101,8 +1101,23 @@ end
 # AUTO GC #
 ###########
 
-const DEPOT_ORPHANAGE_TIMESTAMPS = Dict{String, Float64}()
+const DEPOT_LAST_GC_TIMESTAMPS = Dict{String, Float64}()
 const _auto_gc_enabled = Ref{Bool}(true)
+
+# Marker file whose mtime records when `Pkg.gc` last ran in `depot`
+last_gc_path(depot::String) = joinpath(logdir(depot), "last_gc")
+
+function record_gc(depot::String)
+    path = last_gc_path(depot)
+    try
+        mkpath(dirname(path))
+        touch(path)
+    catch
+        # e.g. read-only depot
+    end
+    return
+end
+
 function _auto_gc(ctx::Types.Context)
     if !_auto_gc_enabled[]
         return
@@ -1111,20 +1126,25 @@ function _auto_gc(ctx::Types.Context)
     # If we don't know the last time this depot was GC'ed (because this is the
     # first time we've looked this session), or it looks like we might want to
     # collect; let's go ahead and hit the filesystem to find the mtime of the
-    # `orphaned.toml` file, which should tell us how long since the last time
-    # we GC'ed.
-    orphanage_path = joinpath(logdir(depots1()), "orphaned.toml")
+    # `last_gc` file, which tells us how long since the last time we GC'ed.
+    depot = depots1()
     delay_secs = Second(Day(7)).value  # Run auto-GC at most once every 7 days
     curr_time = time()
-    if curr_time - get(DEPOT_ORPHANAGE_TIMESTAMPS, depots1(), 0.0) >= delay_secs
-        DEPOT_ORPHANAGE_TIMESTAMPS[depots1()] = mtime(orphanage_path)
+    if curr_time - get(DEPOT_LAST_GC_TIMESTAMPS, depot, 0.0) >= delay_secs
+        last_gc = mtime(last_gc_path(depot))
+        if last_gc == 0.0
+            # No record (new depot, or last GC'ed by an older Pkg): start the clock now
+            record_gc(depot)
+            last_gc = curr_time
+        end
+        DEPOT_LAST_GC_TIMESTAMPS[depot] = last_gc
     end
 
-    return if curr_time - DEPOT_ORPHANAGE_TIMESTAMPS[depots1()] > delay_secs
+    return if curr_time - DEPOT_LAST_GC_TIMESTAMPS[depot] > delay_secs
         printpkgstyle(ctx.io, :Info, "We haven't cleaned this depot up for a bit, running Pkg.gc()...", color = Base.info_color())
         try
             Pkg.gc(ctx)
-            DEPOT_ORPHANAGE_TIMESTAMPS[depots1()] = curr_time
+            DEPOT_LAST_GC_TIMESTAMPS[depot] = curr_time
         catch ex
             @error("GC failed", exception = ex)
         end

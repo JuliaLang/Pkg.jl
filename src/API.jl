@@ -1364,6 +1364,9 @@ function gc(ctx::Context = Context(); collect_delay::Union{Period, Nothing} = no
         end
     end
 
+    # Record the time of this GC for auto-GC
+    Pkg.record_gc(depots1())
+
     return
 end
 
