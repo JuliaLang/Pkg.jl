@@ -434,8 +434,6 @@ function update_manifest!(env::EnvCache, pkgs::Vector{PackageSpec}, deps_map, @n
 
     # Build package entries
     for pkg in pkgs
-        # The fields are set one by one: a keyword call with these `Union`-typed values would
-        # be a dynamic call.
         entry = PackageEntry()
         entry.name = pkg.name
         # PackageEntry requires version::Union{VersionNumber, Nothing}
