@@ -248,8 +248,12 @@ end
     project.workspace = read_project_workspace(get(raw, "workspace", nothing), project)
     project.apps = read_project_apps(get(raw, "apps", nothing), project)
     project.readonly = get(raw, "readonly", false)::Bool
-    syntax = get(raw, "syntax", nothing)::Union{Dict, Nothing}
-    project.julia_syntax_version = syntax === nothing ? nothing : read_project_version(get(syntax, "julia_version", nothing))
+    # `syntax.julia_version` is the old name of `language.julia.edition`
+    language = get(Dict{String, Any}, raw, "language")::Dict
+    julia = get(Dict{String, Any}, language, "julia")::Dict
+    syntax = get(Dict{String, Any}, raw, "syntax")::Dict
+    edition = get(julia, "edition", get(syntax, "julia_version", nothing))
+    project.julia_syntax_version = read_project_version(edition)
 
     # Handle deps in both [deps] and [weakdeps]
     project._deps_weak = Dict(intersect(project.deps, project.weakdeps))
@@ -331,9 +335,11 @@ function destructure(project::Project)::Dict
     entry!("compat", Dict(name => x.str for (name, x) in project.compat))
     entry!("compat-overrides", Dict(name => x.str for (name, x) in project.compat_overrides))
     entry!("targets", project.targets)
+    # `syntax.julia_version` is the old name of `language.julia.edition`
+    delete!(raw, "syntax")
     entry!(
-        "syntax", project.julia_syntax_version === nothing ? nothing :
-            Dict("julia_version" => string(project.julia_syntax_version))
+        "language", project.julia_syntax_version === nothing ? nothing :
+            Dict("julia" => Dict("edition" => string(project.julia_syntax_version)))
     )
 
     # Only write readonly if it's true (not the default false)
