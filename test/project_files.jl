@@ -99,7 +99,12 @@ end
             """
         )
         @test both.julia_syntax_version == v"1.14"
-        @test Pkg.Types.destructure(both) == Dict("language" => Dict("julia" => Dict("edition" => "1.14.0")))
+        @test Pkg.Types.destructure(both) == Dict("language" => Dict("julia" => Dict("edition" => "1.14")))
+        # editions are normalized when written, unless newer than this Julia's
+        written(v) = Pkg.Types.destructure(read_str("""syntax.julia_version = "$v" """))["language"]["julia"]["edition"]
+        @test written("1.0") == join(Base.OLDEST_EDITION, '.')
+        @test written("1.14.2-DEV") == "1.14"
+        @test written("99.0") == "99.0"
     end
     # canonicalized relative paths in manifest
     isolate() do
