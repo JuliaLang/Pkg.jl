@@ -337,10 +337,14 @@ function destructure(project::Project)::Dict
     entry!("targets", project.targets)
     # `syntax.julia_version` is the old name of `language.julia.edition`
     delete!(raw, "syntax")
-    entry!(
-        "language", project.julia_syntax_version === nothing ? nothing :
-            Dict("julia" => Dict("edition" => string(project.julia_syntax_version)))
-    )
+    v = project.julia_syntax_version::Union{VersionNumber, Nothing}
+    edition = nothing
+    if v !== nothing
+        ed = (Int(v.major), Int(v.minor))
+        ed <= Base.LATEST_EDITION && (ed = Base.normalized_edition(ed))
+        edition = string(ed[1], '.', ed[2])
+    end
+    entry!("language", edition === nothing ? nothing : Dict("julia" => Dict("edition" => edition)))
 
     # Only write readonly if it's true (not the default false)
     if project.readonly
