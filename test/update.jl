@@ -221,6 +221,26 @@ end
             @test pkg.version == v"0.3.0"
         end
     end
+    # ... nor pinned packages that are only indirect dependencies (#4923)
+    isolate(loaded_depot = true) do
+        Pkg.add([(; name = "JSON", version = "0.21.0"), (; name = "Parsers", version = "1.1.2")])
+        Pkg.rm("Parsers") # Parsers is now only a dependency of JSON
+        Pkg.pin(all_pkgs = true)
+        Pkg.free("JSON")
+        function test_parsers_pinned()
+            Pkg.dependencies(parsers_uuid) do pkg
+                @test pkg.is_pinned
+                @test pkg.version == v"1.1.2"
+            end
+            Pkg.dependencies(json_uuid) do pkg
+                @test !pkg.is_pinned
+            end
+        end
+        Pkg.update()
+        test_parsers_pinned()
+        Pkg.update("JSON"; preserve = Pkg.PRESERVE_NONE)
+        test_parsers_pinned()
+    end
     # stdlib special casing
     isolate(loaded_depot = true) do
         Pkg.add("Markdown")
