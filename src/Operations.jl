@@ -2076,14 +2076,14 @@ end
 # Copy the resolved environment and its workspace ancestors. The ancestors supply
 # preferences, but all projects must use the resolved manifest in the temporary tree.
 function selector_environment(env::EnvCache)
-    manifest = deepcopy(env.manifest)
+    manifest = copy(env.manifest)
     abspath!(env, manifest)
     # Selectors don't depend on the environment's identity, and the id may be first written
     # after installation, so leave it out to keep the cached selection valid.
     manifest.environment_id = nothing
     manifest.environment_name = nothing
     projects = map(enumerate(Base.get_projects_workspace_to_root(env.project_file))) do (i, file)
-        project = deepcopy(i == 1 ? env.project : env.workspace[file])
+        project = copy(i == 1 ? env.project : env.workspace[file])
         # Test resolution can temporarily narrow compat values. Selectors use the
         # resolved manifest and the project's original compat strings.
         reset_all_compat!(project)
@@ -3804,7 +3804,7 @@ end
 
 # pick out a set of subgraphs and preserve their versions
 function sandbox_preserve(env::EnvCache, target::PackageSpec, test_project::String)
-    env = deepcopy(env)
+    env = copy(env)
     # include root in manifest (in case any dependencies point back to it)
     if env.pkg !== nothing
         env.manifest[env.pkg.uuid] = PackageEntry(;

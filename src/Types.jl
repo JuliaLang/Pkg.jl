@@ -98,6 +98,7 @@ Base.:(==)(r1::GitRepo, r2::GitRepo) =
     r1.source == r2.source && r1.rev == r2.rev && r1.subdir == r2.subdir
 Base.hash(r::GitRepo, h::UInt) =
     foldr(hash, [r.source, r.rev, r.subdir], init = h)
+Base.copy(r::GitRepo) = GitRepo(r.source, r.rev, r.subdir)
 
 mutable struct PackageSpec
     name::Union{Nothing, String}
@@ -131,6 +132,8 @@ PackageSpec(name::AbstractString) = PackageSpec(; name = name)::PackageSpec
 PackageSpec(name::AbstractString, uuid::UUID) = PackageSpec(; name = name, uuid = uuid)::PackageSpec
 PackageSpec(name::AbstractString, version::VersionTypes) = PackageSpec(; name = name, version = version)::PackageSpec
 PackageSpec(n::AbstractString, u::UUID, v::VersionTypes) = PackageSpec(; name = n, uuid = u, version = v)::PackageSpec
+Base.copy(p::PackageSpec) =
+    PackageSpec(p.name, p.uuid, p.version, p.tree_hash, copy(p.repo), p.path, p.pinned, p.url, p.rev, p.subdir)
 
 # XXX: These definitions are a bit fishy. It seems to be used in an `==` call in status printing
 function Base.:(==)(a::PackageSpec, b::PackageSpec)
@@ -253,6 +256,7 @@ Base.@kwdef mutable struct Compat
 end
 Base.:(==)(t1::Compat, t2::Compat) = t1.val == t2.val
 Base.hash(t::Compat, h::UInt) = hash(t.val, h)
+Base.copy(t::Compat) = Compat(t.val, t.str)
 
 struct AppInfo
     name::String
@@ -261,6 +265,13 @@ struct AppInfo
     julia_flags::Vector{String}
     other::Dict{String, Any}
 end
+Base.copy(a::AppInfo) = AppInfo(a.name, a.julia_command, a.submodule, copy(a.julia_flags), deepcopy_toml(a.other))
+
+# Copy a dictionary along with its values
+copy_values(d::Dict{K, V}) where {K, V} = Dict{K, V}(k => copy(v) for (k, v) in d)
+copy_exts(exts::Dict{String, Union{Vector{String}, String}}) =
+    Dict{String, Union{Vector{String}, String}}(k => v isa String ? v : copy(v) for (k, v) in exts)
+
 Base.@kwdef mutable struct Project
     other::Dict{String, Any} = Dict{String, Any}()
     # The comments of the project file, preserved across writes.
@@ -295,6 +306,14 @@ end
 const _project_comparison_fields = filter(!=(:comments), collect(fieldnames(Project)))
 Base.:(==)(t1::Project, t2::Project) = all(x -> (getfield(t1, x) == getfield(t2, x))::Bool, _project_comparison_fields)
 Base.hash(t::Project, h::UInt) = foldr(hash, [getfield(t, x) for x in _project_comparison_fields], init = h)
+# An independent copy: nothing mutable is shared except the (never mutated) comments
+Base.copy(p::Project) = Project(
+    deepcopy_toml(p.other), p.comments,
+    p.name, p.uuid, p.version, p.manifest, p.entryfile, p.julia_syntax_version,
+    copy(p.deps), copy(p._deps_weak), copy(p.weakdeps), copy_exts(p.exts), copy(p.extras),
+    copy_values(p.targets), copy_values(p.apps), copy_values(p.compat), copy_values(p.compat_overrides),
+    copy_values(p.sources), deepcopy_toml(p.workspace), p.readonly,
+)
 
 
 Base.@kwdef mutable struct PackageEntry
@@ -330,6 +349,11 @@ Base.:(==)(t1::PackageEntry, t2::PackageEntry) = t1.name == t2.name &&
     t1.registries == t2.registries
 # omits `other`
 Base.hash(x::PackageEntry, h::UInt) = foldr(hash, [x.name, x.version, x.path, x.entryfile, x.pinned, x.repo, x.tree_hash, x.deps, x.weakdeps, x.exts, x.uuid, x.registries, x.julia_syntax_version], init = h)  # omits `other`
+Base.copy(x::PackageEntry) = PackageEntry(
+    x.name, x.version, x.path, x.entryfile, x.pinned, copy(x.repo), x.tree_hash,
+    copy(x.deps), copy(x.weakdeps), copy_exts(x.exts), x.uuid, copy_values(x.apps),
+    copy(x.registries), x.julia_syntax_version, deepcopy_toml(x.other),
+)
 
 """
     ManifestRegistryEntry
@@ -349,6 +373,7 @@ Base.:(==)(t1::ManifestRegistryEntry, t2::ManifestRegistryEntry) =
     t1.url == t2.url
 Base.hash(x::ManifestRegistryEntry, h::UInt) =
     foldr(hash, (x.id, x.uuid, x.url), init = h)
+Base.copy(x::ManifestRegistryEntry) = ManifestRegistryEntry(x.id, x.uuid, x.url)
 
 
 Base.@kwdef mutable struct Manifest
@@ -364,6 +389,10 @@ Base.@kwdef mutable struct Manifest
 end
 Base.:(==)(t1::Manifest, t2::Manifest) = all(x -> (getfield(t1, x) == getfield(t2, x))::Bool, fieldnames(Manifest))
 Base.hash(m::Manifest, h::UInt) = foldr(hash, [getfield(m, x) for x in fieldnames(Manifest)], init = h)
+Base.copy(m::Manifest) = Manifest(
+    m.julia_version, m.project_hash, m.environment_id, m.environment_name, m.manifest_format,
+    copy_values(m.deps), copy_values(m.registries), deepcopy_toml(m.other),
+)
 Base.getindex(m::Manifest, i_or_key) = getindex(m.deps, i_or_key)
 Base.get(m::Manifest, key, default) = get(m.deps, key, default)
 Base.setindex!(m::Manifest, i_or_key, value) = setindex!(m.deps, i_or_key, value)
@@ -437,6 +466,11 @@ mutable struct EnvCache
     original_project::Project
     original_manifest::Manifest
 end
+Base.copy(env::EnvCache) = EnvCache(
+    env.env, env.project_file, env.manifest_file, env.pkg === nothing ? nothing : copy(env.pkg),
+    copy(env.project), copy_values(env.workspace), copy(env.manifest),
+    copy(env.original_project), copy(env.original_manifest),
+)
 
 function EnvCache(env::Union{Nothing, String} = nothing)
     # @show env
@@ -483,8 +517,8 @@ function EnvCache(env::Union{Nothing, String} = nothing)
         project,
         workspace,
         manifest,
-        deepcopy(project),
-        deepcopy(manifest),
+        copy(project),
+        copy(manifest),
     )
 
     return env′
