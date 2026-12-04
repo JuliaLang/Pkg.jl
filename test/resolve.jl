@@ -932,6 +932,33 @@ end
     @test sol == Dict(root => v"1", dist => v"1", turing => v"2")
 end
 
+@testset "SAT resolver names a dependency of a fixed package that has no versions (#4871)" begin
+    # A dev'd `Foo` depending on the unregistered `NotRegistered`: the error
+    # must name `NotRegistered`, not only report that `Foo` is uninstallable.
+    SATResolve = Pkg.SATResolve
+    VersionRange = Pkg.Versions.VersionRange
+    uuid_to_name = Dict{UUID, String}()
+    foo, notreg = (storeuuid(p, uuid_to_name) for p in ("Foo", "NotRegistered"))
+    fixed = Dict(foo => Fixed(v"0.1.0", Requires(notreg => VersionSpec())))
+    versions = Dict{UUID, Vector{VersionNumber}}(foo => [v"0.1.0"])
+    err = try
+        SATResolve.resolve_versions(
+            Dict{UUID, Vector{Dict{VersionRange, Set{UUID}}}}(),
+            Dict{UUID, Vector{Dict{VersionRange, Dict{UUID, VersionSpec}}}}(),
+            Dict{UUID, Vector{Dict{VersionRange, Set{UUID}}}}(),
+            Dict{UUID, Vector{Dict{VersionRange, Dict{UUID, VersionSpec}}}}(),
+            versions, Dict{UUID, Vector{Set{VersionNumber}}}(), uuid_to_name,
+            Requires(foo => VersionSpec()), fixed, nothing, Dict{UUID, VersionNumber}()
+        )
+    catch err
+        err
+    end
+    @test err isa ResolverError
+    msg = sprint(showerror, err)
+    @test occursin("NotRegistered [$(string(notreg)[1:8])]: no versions are available", msg)
+    @test occursin("required by Foo [$(string(foo)[1:8])]", msg)
+end
+
 @testset "Stdlib resolve smoketest" begin
     # All stdlibs should be installable and resolvable
     temp_pkg_dir() do dir

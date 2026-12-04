@@ -303,13 +303,16 @@ function resolve_versions(
     # never resolve; report it directly, with the versions that do exist
     impossible = String[]
     any_newer = false
-    for u in rlist
+    required_by = required_packages(data, rlist, fixed)
+    for u in sort!(collect(keys(required_by)))
         (u == JULIA_UUID || haskey(fixed, u)) && continue
         haskey(data, u) || continue
         avail = data[u].versions
         id = pkgID(u, uuid_to_name)
         if isempty(avail)
-            push!(impossible, " * $id: no versions are available (they may all be yanked, or filtered by offline mode)")
+            dependent = required_by[u]
+            via = dependent === nothing ? "" : ", required by $(pkgID(dependent, uuid_to_name))"
+            push!(impossible, " * $id: no versions are available (it may not be registered, or its versions may all be yanked or filtered by offline mode)$via")
         elseif haskey(pin, u) && pin[u] ∉ avail
             vers = range_compressed_versionspec(copy(avail))
             newer = newer_than_available(VersionSpec(pin[u]), avail)
@@ -378,6 +381,28 @@ function resolve_versions(
         sol[u] = v
     end
     return sol
+end
+
+# The packages that every solution has to install: the requirements, and the
+# dependencies of the fixed packages among them, since a fixed package (dev'd or
+# tracking a repo) has its one version only. Each is mapped to the fixed package
+# that requires it, or to `nothing` for a requirement of the user. Without
+# following the fixed packages, a dependency of a dev'd package that has no
+# versions, such as an unregistered one, would only surface as the dev'd package
+# having no installable version (#4871).
+function required_packages(data::Dict{UUID, PkgData}, rlist::Vector{UUID}, fixed::Dict{UUID, Fixed})
+    required_by = Dict{UUID, Union{Nothing, UUID}}(u => nothing for u in rlist)
+    queue = copy(rlist)
+    while !isempty(queue)
+        u = pop!(queue)
+        haskey(fixed, u) && haskey(data, u) || continue
+        for q in get(data[u].depends, fixed[u].version, UUID[])
+            haskey(required_by, q) && continue
+            required_by[q] = u
+            push!(queue, q)
+        end
+    end
+    return required_by
 end
 
 # whether every version in `spec` is newer than all available versions, as when
