@@ -694,6 +694,50 @@ end
     end
 end
 
+# issue #4959
+@testset "auto-gc runs at most once a week" begin
+    temp_pkg_dir() do project_path
+        with_temp_env() do
+            depot = Pkg.depots1()
+            marker = Pkg.last_gc_path(depot)
+            ctx = Pkg.Types.Context(; io = IOBuffer())
+            ran_gc() = occursin("running Pkg.gc()", String(take!(ctx.io)))
+            # `_auto_gc` caches per process; emptying simulates a new process
+            new_process() = empty!(Pkg.DEPOT_LAST_GC_TIMESTAMPS)
+            old = Pkg._auto_gc_enabled[]
+            Pkg._auto_gc_enabled[] = true
+            try
+                # A depot without a record starts the clock instead of collecting
+                new_process()
+                Pkg._auto_gc(ctx)
+                @test !ran_gc()
+                @test isfile(marker)
+
+                # More than a week since the last gc: collect, and record it
+                week_ago = time() - 8 * 24 * 60 * 60
+                f = Base.Filesystem.open(marker, Base.Filesystem.JL_O_WRONLY)
+                try
+                    Base.Filesystem.futime(f, week_ago, week_ago)
+                finally
+                    close(f)
+                end
+                new_process()
+                Pkg._auto_gc(ctx)
+                @test ran_gc()
+                @test time() - mtime(marker) < 60 * 60
+
+                # A new process sees the record and does not collect again
+                new_process()
+                Pkg._auto_gc(ctx)
+                @test !ran_gc()
+            finally
+                Pkg._auto_gc_enabled[] = old
+                new_process()
+            end
+        end
+    end
+end
+
 if isdefined(Base.Filesystem, :delayed_delete_ref)
     @testset "Pkg.gc for delayed deletes" begin
         mktempdir() do root
@@ -919,6 +963,45 @@ end
             Pkg.redo()
             @test haskey(Pkg.dependencies(), unicode_uuid)
 
+        end
+    end
+end
+
+# The first operation of a session can be undone also without `Pkg.activate`, as with
+# `julia --project` (#4413)
+@testset "undo the first operation of a session" begin
+    # No undo state is left over from the precompile workload
+    pathsep = Sys.iswindows() ? ";" : ":"
+    code = "using Pkg; print(Pkg.API.saved_initial_snapshot[], ' ', length(Pkg.API.undo_entries))"
+    cmd = addenv(
+        `$(Base.julia_cmd()) --startup-file=no --color=no -e $code`,
+        "JULIA_DEPOT_PATH" => join(DEPOT_PATH, pathsep),
+        "JULIA_LOAD_PATH" => join(LOAD_PATH, pathsep),
+        "JULIA_PROJECT" => Base.active_project(),
+    )
+    @test read(cmd, String) == "false 0"
+    random_uuid = UUID("9a3f8284-a2c9-5f02-9a11-845980a1fd5c")
+    temp_pkg_dir() do project_path
+        prev_active = Base.ACTIVE_PROJECT[]
+        try
+            write(joinpath(project_path, "Project.toml"), "[deps]\nRandom = \"$random_uuid\"\n")
+            Base.ACTIVE_PROJECT[] = joinpath(project_path, "Project.toml")
+            function new_session()
+                empty!(Pkg.API.undo_entries)
+                Pkg.API.saved_initial_snapshot[] = false
+            end
+            new_session()
+            Pkg.resolve()
+            @test haskey(Pkg.Types.Context().env.manifest, random_uuid)
+            Pkg.undo()
+            @test !haskey(Pkg.Types.Context().env.manifest, random_uuid)
+            new_session()
+            Pkg.add("Unicode")
+            @test haskey(Pkg.project().dependencies, "Unicode")
+            Pkg.undo()
+            @test !haskey(Pkg.project().dependencies, "Unicode")
+        finally
+            Base.ACTIVE_PROJECT[] = prev_active
         end
     end
 end
