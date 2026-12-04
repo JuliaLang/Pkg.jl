@@ -159,21 +159,6 @@ mutable struct GraphData
 
         return data
     end
-
-    function Base.copy(data::GraphData)
-        pkgs = copy(data.pkgs)
-        np = data.np
-        spp = copy(data.spp)
-        pdict = copy(data.pdict)
-        pvers = [copy(data.pvers[p0]) for p0 in 1:np]
-        vdict = [copy(data.vdict[p0]) for p0 in 1:np]
-        pruned = copy(data.pruned)
-        eq_classes = Dict(p => copy(eq) for (p, eq) in data.eq_classes)
-        rlog = deepcopy(data.rlog)
-        uuid_to_name = rlog.uuid_to_name
-
-        return new(pkgs, np, spp, pdict, pvers, vdict, uuid_to_name, pruned, eq_classes, rlog)
-    end
 end
 
 mutable struct Graph
@@ -427,23 +412,6 @@ mutable struct Graph
         check_constraints(graph)
 
         return graph
-    end
-
-    function Base.copy(graph::Graph)
-        data = copy(graph.data)
-        np = graph.np
-        spp = data.spp
-        gadj = [copy(graph.gadj[p0]) for p0 in 1:np]
-        gmsk = [[copy(graph.gmsk[p0][j0]) for j0 in 1:length(gadj[p0])] for p0 in 1:np]
-        gconstr = [copy(graph.gconstr[p0]) for p0 in 1:np]
-        adjdict = [copy(graph.adjdict[p0]) for p0 in 1:np]
-        req_inds = copy(graph.req_inds)
-        fix_inds = copy(graph.fix_inds)
-        ignored = copy(graph.ignored)
-        solve_stack = [([copy(gc0) for gc0 in sav_gconstr], copy(sav_ignored)) for (sav_gconstr, sav_ignored) in graph.solve_stack]
-
-        preferred_versions = copy(graph.preferred_versions)
-        return new(data, gadj, gmsk, gconstr, adjdict, req_inds, fix_inds, ignored, solve_stack, spp, np, FieldValue[], FieldValue[], FieldValue[], preferred_versions)
     end
 end
 
@@ -1004,9 +972,6 @@ function log_event_maxsumtrace!(graph::Graph, p0::Int, s0::Int)
     push!(entry, (nothing, msg))
     return entry
 end
-
-"Get the resolution log, detached"
-get_resolve_log(graph::Graph) = deepcopy(graph.data.rlog)
 
 const _logindent = " "
 

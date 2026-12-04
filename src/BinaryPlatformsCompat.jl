@@ -107,13 +107,19 @@ module BinaryPlatformsCompat
         # with the important exception that we override `os_version` to better
         # mimic the old behavior of `triplet()`
         if Sys.isfreebsd(p)
-            p = deepcopy(p)
-            p["os_version"] = "11.1.0"
+            p = with_os_version(p, "11.1.0")
         elseif Sys.isapple(p)
-            p = deepcopy(p)
-            p["os_version"] = "14.0.0"
+            p = with_os_version(p, "14.0.0")
         end
         return Base.BinaryPlatforms.triplet(p)
+    end
+
+    # A copy of `p` as a plain `Platform`, with `os_version` replaced
+    function with_os_version(p::AbstractPlatform, os_version::String)
+        t = copy(tags(p))
+        arch, os = pop!(t, "arch"), pop!(t, "os")
+        t["os_version"] = os_version
+        return Platform(arch, os, t)
     end
 
     """
