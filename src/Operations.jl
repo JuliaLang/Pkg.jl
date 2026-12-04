@@ -311,6 +311,27 @@ function load_manifest_deps(
     return pkgs
 end
 
+# Add the pinned packages of `manifest` that are not in `pkgs`, at their pinned version.
+# A pin holds for an indirect dependency too, but a resolve of only the project's direct
+# dependencies would be free to upgrade it and drop the pin (#4923).
+function append_pinned_manifest_deps!(pkgs::Vector{PackageSpec}, manifest::Manifest)
+    seen_uuids = Set{UUID}(pkg.uuid for pkg in pkgs if !isnothing(pkg.uuid))
+    for (uuid, entry) in manifest
+        entry.pinned && !(uuid in seen_uuids) || continue
+        push!(
+            pkgs, PackageSpec(;
+                uuid,
+                name = entry.name,
+                path = entry.path,
+                pinned = true,
+                repo = entry.repo,
+                tree_hash = entry.tree_hash,
+                version = load_version(entry.version, true, PRESERVE_ALL),
+            )
+        )
+    end
+    return pkgs
+end
 
 function load_all_deps(
         env::EnvCache, pkgs::Vector{PackageSpec} = PackageSpec[];
@@ -3520,10 +3541,10 @@ function load_manifest_deps_up(
     for (uuid, entry) in manifest
         findfirst(pkg -> pkg.uuid == uuid, pkgs) === nothing || continue # do not duplicate packages
         uuid in explicit_upgraded && continue # Allow explicit upgraded packages to upgrade.
-        if preserve == PRESERVE_NONE && uuid in recursive_indirect_dependencies_of_explicitly_upgraded
-            continue
-        elseif preserve == PRESERVE_DIRECT && uuid in recursive_indirect_dependencies_of_explicitly_upgraded && !(uuid in values(project.deps))
-            continue
+        # pinned packages are kept, even as dependencies of an upgraded package (#4923)
+        if !entry.pinned && uuid in recursive_indirect_dependencies_of_explicitly_upgraded
+            preserve == PRESERVE_NONE && continue
+            preserve == PRESERVE_DIRECT && !(uuid in values(project.deps)) && continue
         end
 
         # The rest of the packages get fixed
@@ -3576,6 +3597,7 @@ function up_resolve!(
         all_pkgs, deps_map = targeted_resolve_up(ctx.env, ctx.registries, pkgs, preserve, ctx.julia_version; fetch_sources)
     else
         all_pkgs = load_direct_deps(ctx.env, pkgs; preserve = (level == UPLEVEL_FIXED ? PRESERVE_NONE : PRESERVE_DIRECT))
+        append_pinned_manifest_deps!(all_pkgs, ctx.env.manifest)
         check_registered(ctx.registries, all_pkgs)
         deps_map = resolve_versions!(ctx.env, ctx.registries, all_pkgs, ctx.julia_version, false; fetch_sources)
     end
