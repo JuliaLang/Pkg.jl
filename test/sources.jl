@@ -401,7 +401,7 @@ temp_pkg_dir() do project_path
                     manifest = Pkg.Types.read_manifest("Manifest.toml")
                     entry = manifest[local_pkg_uuid]
                     tree_hash1 = entry.tree_hash
-                    project_hash1 = manifest.other["project_hash"]
+                    project_hash1 = manifest.project_hash
                     @test entry.version == v"0.1.0"
                     @test entry.repo.rev == rev1
                     @test tree_hash1 !== nothing
@@ -410,7 +410,7 @@ temp_pkg_dir() do project_path
                     Pkg.resolve()
                     manifest = Pkg.Types.read_manifest("Manifest.toml")
                     @test manifest[local_pkg_uuid].tree_hash == tree_hash1
-                    @test manifest.other["project_hash"] == project_hash1
+                    @test manifest.project_hash == project_hash1
 
                     env(rev2)
                     @test Pkg.Operations.is_manifest_current(Pkg.Types.EnvCache()) === false
@@ -420,7 +420,7 @@ temp_pkg_dir() do project_path
                     @test entry.version == v"0.2.0"
                     @test entry.repo.rev == rev2
                     @test entry.tree_hash != tree_hash1
-                    @test manifest.other["project_hash"] != project_hash1
+                    @test manifest.project_hash != project_hash1
                     @test Pkg.Operations.is_manifest_current(Pkg.Types.EnvCache()) === true
                     @test Pkg.dependencies()[local_pkg_uuid].version == v"0.2.0"
                 end
