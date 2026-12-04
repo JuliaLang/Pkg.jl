@@ -298,7 +298,7 @@ end
 
     other = Dict{String, Any}()
     for (k, v) in raw
-        if k in ("julia_version", "deps", "manifest_format", "registries", "environment_id", "environment_name")
+        if k in ("julia_version", "project_hash", "deps", "manifest_format", "registries", "environment_id", "environment_name")
             continue
         end
         other[k] = v

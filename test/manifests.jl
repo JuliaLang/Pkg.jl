@@ -270,6 +270,12 @@ end
                 Pkg.add("Example")
                 @test Pkg.is_manifest_current(Pkg.Types.Context()) === true
 
+                # The hash is kept in the `project_hash` field only (#4873)
+                env = Pkg.Types.Context().env
+                @test !haskey(env.manifest.other, "project_hash")
+                @test string(env.manifest.project_hash) == Pkg.Types.workspace_resolve_hash(env)
+                @test TOML.parsefile(env.manifest_file)["project_hash"] == string(env.manifest.project_hash)
+
                 Pkg.compat("Example", "0.4")
                 @test Pkg.is_manifest_current(Pkg.Types.Context()) === false
                 Pkg.status(io = iob)
