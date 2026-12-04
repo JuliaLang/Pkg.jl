@@ -88,6 +88,24 @@ end
         end
         rm(dirname(temp); recursive = true, force = true)
     end
+    # `syntax.julia_version` is the old name of `language.julia.edition`
+    let read_str = str -> Pkg.Types.read_project(IOBuffer(str))
+        @test read_str("""language.julia.edition = "1.14" """).julia_syntax_version == v"1.14"
+        @test read_str("""syntax.julia_version = "1.14" """).julia_syntax_version == v"1.14"
+        both = read_str(
+            """
+            language.julia.edition = "1.14"
+            syntax.julia_version = "1.13"
+            """
+        )
+        @test both.julia_syntax_version == v"1.14"
+        @test Pkg.Types.destructure(both) == Dict("language" => Dict("julia" => Dict("edition" => "1.14")))
+        # editions are normalized when written, unless newer than this Julia's
+        written(v) = Pkg.Types.destructure(read_str("""syntax.julia_version = "$v" """))["language"]["julia"]["edition"]
+        @test written("1.0") == join(Base.OLDEST_EDITION, '.')
+        @test written("1.14.2-DEV") == "1.14"
+        @test written("99.0") == "99.0"
+    end
     # canonicalized relative paths in manifest
     isolate() do
         mktempdir() do tmp

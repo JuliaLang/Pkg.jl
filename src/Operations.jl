@@ -483,7 +483,8 @@ Extract the syntax version from a Project.
 This function determines which version of Julia syntax a package uses, following
 this precedence order:
 
-1. If `syntax.julia_version` is present in the Project.toml, use that value
+1. If `language.julia.edition` (or `syntax.julia_version`, its old name) is present in the
+   Project.toml, use that value
 2. If `compat.julia` is specified, use the minimum version from the compat range
 3. Otherwise, default to the oldest.
 
@@ -492,7 +493,7 @@ Manifest.toml, allowing Base's loading system to parse each package with the
 correct syntax version.
 """
 function get_project_syntax_version(p::Project)::VersionNumber
-    # First check syntax.julia_version entry in Project.other
+    # First check the language.julia.edition entry of the project file
     if p.julia_syntax_version !== nothing
         return p.julia_syntax_version
     end
