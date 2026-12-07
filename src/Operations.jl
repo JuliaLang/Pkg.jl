@@ -2610,7 +2610,9 @@ end
 function record_project_hash(env::EnvCache, julia_version::Union{Nothing, VersionNumber} = VERSION)
     # `[sources]` is part of the hash, so update it first to match what `write_env` will write
     Types.update_project_sources!(env)
-    return env.manifest.other["project_hash"] = Types.project_resolve_hash(env, julia_version)
+    project_hash = Types.project_resolve_hash(env, julia_version)
+    env.manifest.project_hash = SHA1(project_hash)
+    return project_hash
 end
 
 #########
@@ -5064,14 +5066,10 @@ function status(
 end
 
 function is_manifest_current(env::EnvCache)
-    if haskey(env.manifest.other, "project_hash")
-        recorded_hash = env.manifest.other["project_hash"]
-        current_hash = Types.workspace_resolve_hash(env)
-        return recorded_hash isa String && recorded_hash == current_hash
-    else
-        # Manifest doesn't have a hash of the source Project recorded
-        return nothing
-    end
+    recorded_hash = env.manifest.project_hash
+    # Manifest doesn't have a hash of the source Project recorded
+    recorded_hash === nothing && return nothing
+    return string(recorded_hash) == Types.workspace_resolve_hash(env)
 end
 
 # Returns true when the manifest cannot be used as-is and would need a re-resolve
