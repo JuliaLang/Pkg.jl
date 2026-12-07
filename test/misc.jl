@@ -26,6 +26,20 @@ end
     for p in ("", "some-non-existing-path", "some-non-existing-drive:")
         @test p == Pkg.safe_realpath(p)
     end
+    # issue #4919: a path under a directory that cannot be traversed must not throw
+    if !Sys.iswindows() && !(Sys.isunix() && ccall(:geteuid, Cuint, ()) == 0)
+        mktempdir() do dir
+            denied = joinpath(dir, "denied")
+            mkdir(denied)
+            chmod(denied, 0o000)
+            try
+                p = joinpath(denied, "Dep.jl")
+                @test Pkg.safe_realpath(p) == joinpath(realpath(denied), "Dep.jl")
+            finally
+                chmod(denied, 0o755)
+            end
+        end
+    end
 end
 
 @testset "normalize_path_for_toml" begin

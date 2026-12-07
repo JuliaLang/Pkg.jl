@@ -136,7 +136,9 @@ end
 
 # try to call realpath on as much as possible
 function safe_realpath(path)
-    if ispath(path)
+    # `ispath` raises rather than answering `false` when a component of `path`
+    # cannot be traversed (EACCES); fall through and resolve the parent instead.
+    if ispath_nothrow(path)
         try
             return realpath(path)
         catch
