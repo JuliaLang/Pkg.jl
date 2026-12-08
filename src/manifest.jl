@@ -271,10 +271,7 @@ end
                     weakdeps = read_deps(get(info::Dict, "weakdeps", nothing)::Union{Nothing, Dict{String, Any}, Vector{String}})
                     entry.apps = read_apps(get(info::Dict, "apps", nothing)::Union{Nothing, Dict{String, Any}})
                     entry.exts = read_exts(get(info, "extensions", nothing)::Union{Nothing, Dict{String, Any}})
-                    syntax = get(info, "syntax", nothing)::Union{Dict{String, Any}, Nothing}
-                    if syntax !== nothing
-                        entry.julia_syntax_version = read_field("julia_version", nothing, syntax, safe_version)
-                    end
+                    entry.julia_syntax_version = read_edition(info::Dict)
                 catch
                     # TODO: Should probably not unconditionally log something
                     # @debug "Could not parse manifest entry for `$name`" manifest_path
@@ -427,9 +424,11 @@ function destructure(manifest::Manifest)::Dict
         entry!(new_entry, "repo-url", repo_source)
         entry!(new_entry, "repo-rev", entry.repo.rev)
         entry!(new_entry, "repo-subdir", entry.repo.subdir)
-        syntax_ver = entry.julia_syntax_version
-        if write_v2_2 && syntax_ver !== nothing
-            entry!(new_entry, "syntax", Dict("julia_version" => string(syntax_ver)))
+        v = entry.julia_syntax_version
+        if write_v2_2 && v !== nothing
+            # `syntax.julia_version` is the old name of `julia.edition`
+            delete!(new_entry, "syntax")
+            entry!(new_entry, "julia", Dict("edition" => Base.edition_string(Base.supported_edition(v))))
         end
 
         # Write registries as a vector (or nothing if empty)

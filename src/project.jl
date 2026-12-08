@@ -50,6 +50,23 @@ function read_project_version(version::String)
 end
 read_project_version(version) = pkgerror("Expected project version to be a string")
 
+function read_edition(raw::Dict)
+    julia = get(Dict{String, Any}, raw, "julia")::Dict{String, Any}
+    edition = get(julia, "edition", nothing)
+    if edition === nothing
+        syntax = get(Dict{String, Any}, raw, "syntax")::Dict{String, Any}
+        return read_project_version(get(syntax, "julia_version", nothing))
+    end
+    edition isa String || pkgerror("Expected `julia.edition` to be a string")
+    ed = try
+        Base.parse_edition(edition)
+    catch err
+        err isa ArgumentError || rethrow()
+        pkgerror(err.msg)
+    end
+    return VersionNumber(ed...)
+end
+
 read_project_deps(::Nothing, section::String) = Dict{String, UUID}()
 function read_project_deps(raw::Dict{String, Any}, section_name::String)
     deps = Dict{String, UUID}()
@@ -248,12 +265,7 @@ end
     project.workspace = read_project_workspace(get(raw, "workspace", nothing), project)
     project.apps = read_project_apps(get(raw, "apps", nothing), project)
     project.readonly = get(raw, "readonly", false)::Bool
-    # `syntax.julia_version` is the old name of `language.julia.edition`
-    language = get(Dict{String, Any}, raw, "language")::Dict
-    julia = get(Dict{String, Any}, language, "julia")::Dict
-    syntax = get(Dict{String, Any}, raw, "syntax")::Dict
-    edition = get(julia, "edition", get(syntax, "julia_version", nothing))
-    project.julia_syntax_version = read_project_version(edition)
+    project.julia_syntax_version = read_edition(raw)
 
     # Handle deps in both [deps] and [weakdeps]
     project._deps_weak = Dict(intersect(project.deps, project.weakdeps))
@@ -335,16 +347,11 @@ function destructure(project::Project)::Dict
     entry!("compat", Dict(name => x.str for (name, x) in project.compat))
     entry!("compat-overrides", Dict(name => x.str for (name, x) in project.compat_overrides))
     entry!("targets", project.targets)
-    # `syntax.julia_version` is the old name of `language.julia.edition`
+    # `syntax.julia_version` is the old name of `julia.edition`; it can hold any version, so
+    # what is written is the closest edition this Julia supports
     delete!(raw, "syntax")
-    v = project.julia_syntax_version::Union{VersionNumber, Nothing}
-    edition = nothing
-    if v !== nothing
-        ed = (Int(v.major), Int(v.minor))
-        ed <= Base.LATEST_EDITION && (ed = Base.normalized_edition(ed))
-        edition = string(ed[1], '.', ed[2])
-    end
-    entry!("language", edition === nothing ? nothing : Dict("julia" => Dict("edition" => edition)))
+    v = project.julia_syntax_version
+    entry!("julia", v === nothing ? nothing : Dict("edition" => Base.edition_string(Base.supported_edition(v))))
 
     # Only write readonly if it's true (not the default false)
     if project.readonly

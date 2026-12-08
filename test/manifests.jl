@@ -425,11 +425,30 @@ end
             end
         end
     end
-    @testset "syntax julia_version" begin
+    @testset "edition" begin
         @testset "defaults to the oldest edition" begin
-            # as Base does for a package with neither syntax.julia_version nor a julia compat
+            # as Base does for a package with neither julia.edition nor a julia compat
             p = Pkg.Types.Project()
             @test Pkg.Operations.get_project_syntax_version(p) == VersionNumber(Base.OLDEST_EDITION...)
+        end
+        @testset "is written as julia.edition" begin
+            # `withversion.toml` records editions under the old name `syntax.julia_version`
+            m = Pkg.Types.read_manifest(joinpath(@__DIR__, "manifest", "good", "withversion.toml"))
+            m.manifest_format = v"2.2.0"
+            entry = only(Pkg.Types.destructure(m)["deps"]["VersionedDep2"])
+            @test entry["julia"] == Dict("edition" => "1.14")
+            @test !haskey(entry, "syntax")
+            m2 = Pkg.Types.read_manifest(IOBuffer(sprint(Pkg.Types.write_manifest, m)))
+            @test m2[UUID("e127e659-a899-4a00-b565-5b74face18ba")].julia_syntax_version == v"1.14"
+        end
+        @testset "julia.edition has to be a supported edition" begin
+            manifest = read(joinpath(@__DIR__, "manifest", "good", "withversion.toml"), String)
+            next = string(Base.LATEST_EDITION[1], '.', Base.LATEST_EDITION[2] + 1)
+            for v in ("1.13.0", next)
+                invalid = replace(manifest, "syntax.julia_version = \"1.13.0\"" => "julia.edition = \"$v\"")
+                @test invalid != manifest
+                @test_throws Pkg.Types.PkgError Pkg.Types.read_manifest(IOBuffer(invalid))
+            end
         end
     end
 

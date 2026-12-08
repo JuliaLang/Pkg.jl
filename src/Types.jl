@@ -285,7 +285,7 @@ Base.@kwdef mutable struct Project
     version::Union{VersionTypes, Nothing} = nothing
     manifest::Union{String, Nothing} = nothing
     entryfile::Union{String, Nothing} = nothing
-    julia_syntax_version::Union{VersionTypes, Nothing} = nothing
+    julia_syntax_version::Union{VersionNumber, Nothing} = nothing
     # Sections
     deps::Dict{String, UUID} = Dict{String, UUID}()
     # deps that are also in weakdeps for backwards compat
@@ -330,7 +330,7 @@ Base.@kwdef mutable struct PackageEntry
     uuid::Union{Nothing, UUID} = nothing
     apps::Dict{String, AppInfo} = Dict{String, AppInfo}() # used by AppManifest.toml
     registries::Vector{String} = String[]
-    julia_syntax_version::Union{VersionTypes, Nothing} = nothing
+    julia_syntax_version::Union{VersionNumber, Nothing} = nothing
     other::Union{Dict, Nothing} = nothing
 end
 Base.:(==)(t1::PackageEntry, t2::PackageEntry) = t1.name == t2.name &&

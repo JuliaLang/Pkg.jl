@@ -88,23 +88,28 @@ end
         end
         rm(dirname(temp); recursive = true, force = true)
     end
-    # `syntax.julia_version` is the old name of `language.julia.edition`
+    # `syntax.julia_version` is the old name of `julia.edition`
     let read_str = str -> Pkg.Types.read_project(IOBuffer(str))
-        @test read_str("""language.julia.edition = "1.14" """).julia_syntax_version == v"1.14"
+        @test read_str("""julia.edition = "1.14" """).julia_syntax_version == v"1.14"
         @test read_str("""syntax.julia_version = "1.14" """).julia_syntax_version == v"1.14"
         both = read_str(
             """
-            language.julia.edition = "1.14"
+            julia.edition = "1.14"
             syntax.julia_version = "1.13"
             """
         )
         @test both.julia_syntax_version == v"1.14"
-        @test Pkg.Types.destructure(both) == Dict("language" => Dict("julia" => Dict("edition" => "1.14")))
-        # editions are normalized when written, unless newer than this Julia's
-        written(v) = Pkg.Types.destructure(read_str("""syntax.julia_version = "$v" """))["language"]["julia"]["edition"]
+        @test Pkg.Types.destructure(both) == Dict("julia" => Dict("edition" => "1.14"))
+        # the old name can hold any version; a supported edition is written in its place
+        written(v) = Pkg.Types.destructure(read_str("""syntax.julia_version = "$v" """))["julia"]["edition"]
+        next = string(Base.LATEST_EDITION[1], '.', Base.LATEST_EDITION[2] + 1)
         @test written("1.0") == join(Base.OLDEST_EDITION, '.')
         @test written("1.14.2-DEV") == "1.14"
-        @test written("99.0") == "99.0"
+        @test written(next) == written("99.0") == join(Base.LATEST_EDITION, '.')
+        # `julia.edition` has to be a supported edition
+        for v in ("\"1.14.0\"", "\"1.14-DEV\"", "\"1.0\"", "\"$next\"", "\"99.0\"", "\"abc\"", "1.14")
+            @test_throws PkgError read_str("julia.edition = $v")
+        end
     end
     # canonicalized relative paths in manifest
     isolate() do
