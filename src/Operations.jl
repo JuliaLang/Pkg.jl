@@ -5035,7 +5035,9 @@ function status(
         print_status(env, old_env, registries, header, filter_uuids, filter_names; manifest = false, diff, ignore_indent, io, workspace, outdated, deprecated, extensions, mode, show_usagetips, updated_env, precompile_status)
     end
     if mode == PKGMODE_MANIFEST || mode == PKGMODE_COMBINED
-        print_status(env, old_env, registries, header, filter_uuids, filter_names; diff, ignore_indent, io, workspace, outdated, deprecated, extensions, mode, show_usagetips, updated_env, precompile_status)
+        # the manifest of a workspace is shared by all its projects, so a diff of it shows all changes
+        manifest_workspace = workspace || (diff && !isempty(env.workspace))
+        print_status(env, old_env, registries, header, filter_uuids, filter_names; diff, ignore_indent, io, workspace = manifest_workspace, outdated, deprecated, extensions, mode, show_usagetips, updated_env, precompile_status)
     end
     if outdated && updated_env === nothing && !isempty(env.manifest.deps)
         printpkgstyle(
