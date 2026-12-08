@@ -568,6 +568,11 @@ function get_extract_cmd(tarball_path::AbstractString)
     format = detect_archive_format(tarball_path)
     # 7z would extract the members of a tar file rather than pass it through
     format == "tar" && return tarball_path
+    # The 7-Zip bundled since Julia 1.12 cannot decompress lz4 (#4875)
+    format == "lz4" && error(
+        "cannot extract $tarball_path: lz4-compressed archives are not supported, ",
+        "use gzip, bzip2, xz or zstd compression instead"
+    )
     # 7z appears to normalize paths internally, which can cause mis-resolution
     # if symbolic links are present
     tarball_path = realpath(tarball_path)
