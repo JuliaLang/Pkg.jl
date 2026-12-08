@@ -2993,6 +2993,43 @@ function rm(ctx::Context, pkgs::Vector{PackageSpec}; mode::PackageMode)
     return show_update(ctx.env, ctx.registries; io = ctx.io)
 end
 
+function rm_weak_or_extra(ctx::Context, pkgs::Vector{PackageSpec}, target::Symbol)
+    project = ctx.env.project
+    field = getfield(project, target)::Dict{String, UUID}
+    names = String[]
+    for pkg in pkgs
+        name = has_name(pkg) ? pkg.name : findfirst(==(pkg.uuid), field)
+        (name === nothing || !haskey(field, name)) && pkgerror("package $(err_rep(pkg)) is not in [$target]")
+        has_uuid(pkg) && pkg.uuid != field[name] && pkgerror("project file UUID mismatch for `$name`: $(pkg.uuid) ≠ $(field[name])")
+        if target == :weakdeps
+            for (ext, triggers) in project.exts
+                name in (triggers isa String ? (triggers,) : triggers) &&
+                    pkgerror("cannot remove weak dependency `$name`, it is a trigger of extension `$ext`")
+            end
+        end
+        name in names || push!(names, name)
+    end
+    isempty(names) && return println(ctx.io, "No changes")
+    for name in names
+        delete!(field, name)
+        # a package in both [deps] and [weakdeps] is only a weak dependency
+        target == :weakdeps && delete!(project._deps_weak, name)
+    end
+    in_project(name) = haskey(project.deps, name) || haskey(project.weakdeps, name) || haskey(project.extras, name)
+    filter!(((name, _),) -> in_project(name), project.compat)
+    filter!(((name, _),) -> in_project(name), project.compat_overrides)
+    filter!(((name, _),) -> haskey(project.deps, name) || haskey(project.extras, name), project.sources)
+    if target == :extras
+        filter!(project.targets) do (_, deps)
+            !isempty(filter!(name -> haskey(project.deps, name) || haskey(project.extras, name), deps))
+        end
+    end
+    record_project_hash(ctx.env, ctx.julia_version)
+    write_env(ctx.env)
+    printpkgstyle(ctx.io, :Removed, "$(join(names, ", ")) from [$target]")
+    return
+end
+
 update_package_add(ctx::Context, pkg::PackageSpec, ::Nothing, is_dep::Bool) = pkg
 function update_package_add(ctx::Context, pkg::PackageSpec, entry::PackageEntry, is_dep::Bool)
     if entry.pinned

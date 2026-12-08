@@ -498,13 +498,22 @@ function remove_unused_checkouts(ctx::Context, repo_pkgs::Vector{PackageSpec}, n
     return
 end
 
-function rm(ctx::Context, pkgs::Vector{PackageSpec}; mode = PKGMODE_PROJECT, all_pkgs::Bool = false, kwargs...)
+function rm(ctx::Context, pkgs::Vector{PackageSpec}; mode = PKGMODE_PROJECT, all_pkgs::Bool = false, target::Symbol = :deps, kwargs...)
     Context!(ctx; kwargs...)
     Operations.ensure_manifest_registries!(ctx)
     check_readonly(ctx)
+    target in (:deps, :weakdeps, :extras) || pkgerror("Unrecognized target $(target)")
+    target == :deps || mode == PKGMODE_PROJECT ||
+        pkgerror("weak dependencies and extras can only be removed from the project")
     if all_pkgs
         !isempty(pkgs) && pkgerror("cannot specify packages when operating on all packages")
-        append_all_pkgs!(pkgs, ctx, mode)
+        if target == :deps
+            append_all_pkgs!(pkgs, ctx, mode)
+        else
+            for (name, uuid) in getfield(ctx.env.project, target)
+                push!(pkgs, PackageSpec(; name, uuid))
+            end
+        end
     else
         require_not_empty(pkgs, :rm)
     end
@@ -522,8 +531,23 @@ function rm(ctx::Context, pkgs::Vector{PackageSpec}; mode = PKGMODE_PROJECT, all
         end
     end
 
+    if target != :deps
+        Operations.rm_weak_or_extra(ctx, pkgs, target)
+        return
+    end
+
     mode == PKGMODE_PROJECT && project_deps_resolve!(ctx.env, pkgs)
     mode == PKGMODE_MANIFEST && manifest_resolve!(ctx.env.manifest, pkgs)
+    if mode == PKGMODE_PROJECT
+        for pkg in pkgs, (field, option) in ((:weakdeps, "--weak"), (:extras, "--extra"))
+            if !has_uuid(pkg) && haskey(getfield(ctx.env.project, field), pkg.name)
+                pkgerror(
+                    "package `$(pkg.name)` is in [$field], use `pkg> rm $option $(pkg.name)` ",
+                    "or `Pkg.rm(\"$(pkg.name)\"; target = :$field)` to remove it"
+                )
+            end
+        end
+    end
     manifest_only_hint = "\nTo remove a package that is only in the manifest, and the packages that require it, \
         use `pkg> rm --manifest <name>` or `Pkg.rm(<name>; mode = PKGMODE_MANIFEST)`."
     ensure_resolved(ctx, ctx.env.manifest, pkgs; manifest_only_hint)
