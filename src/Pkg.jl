@@ -1031,6 +1031,8 @@ const RegistrySpec = Registry.RegistrySpec
 
 Returns whether the manifest for the project at `path` was resolved from the current project file.
 For instance, if the project had compat entries changed, but the manifest wasn't re-resolved, this would return false.
+It also returns false when a package tracked by path (e.g. a developed package) changed its dependencies,
+or has compat entries that the versions in the manifest do not satisfy.
 
 If the manifest doesn't have the project hash recorded, or if there is no manifest file, `nothing` is returned.
 
