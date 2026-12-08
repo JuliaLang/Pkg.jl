@@ -458,6 +458,37 @@ function tree_hash(::Type{HashType}, root::AbstractString; debug_out::Union{IO, 
 end
 tree_hash(root::AbstractString; debug_out::Union{IO, Nothing} = nothing) = tree_hash(SHA.SHA1_CTX, root; debug_out)
 
+# The name of the default branch of the remote at `url`, or `nothing` if it cannot be determined
+function remote_default_branch(repo::LibGit2.GitRepo, url::AbstractString)
+    url = normalize_url(url)
+    if use_cli_git()
+        out = try
+            read(pipeline(`git -C $(LibGit2.path(repo)) ls-remote --symref $url HEAD`; stderr = devnull), String)
+        catch
+            return nothing
+        end
+        m = match(r"^ref: refs/heads/(\S+)\s+HEAD$"m, out)
+        return m === nothing ? nothing : String(m[1])
+    end
+    credentials = LibGit2.CachedCredentials()
+    return try
+        LibGit2.with(LibGit2.GitRemoteAnon(repo, url)) do remote
+            LibGit2.connect(remote, LibGit2.Consts.DIRECTION_FETCH; credentials)
+            try
+                branch = LibGit2.default_branch(remote)
+                startswith(branch, "refs/heads/") ? String(chopprefix(branch, "refs/heads/")) : nothing
+            finally
+                LibGit2.disconnect(remote)
+            end
+        end
+    catch err
+        err isa LibGit2.GitError || rethrow()
+        nothing
+    finally
+        Base.shred!(credentials)
+    end
+end
+
 function check_valid_HEAD(repo)
     return try
         LibGit2.head(repo)

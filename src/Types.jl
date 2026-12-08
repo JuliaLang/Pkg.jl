@@ -1217,9 +1217,15 @@ function handle_repo_add!(ctx::Context, pkg::PackageSpec; fetched_branches::Set{
             repo_source_typed = repo_source::Union{Nothing, String}
             GitTools.check_valid_HEAD(repo)
             create_cachedir_tag(dirname(add_repo_cache_path(repo_source)))
-            # If the user didn't specify rev, assume they want the default (master) branch if on a branch, otherwise the current commit
+            # If the user didn't specify rev, assume they want the default branch if on a branch, otherwise the current commit
             if pkg.repo.rev === nothing
-                pkg.repo.rev = LibGit2.isattached(repo) ? LibGit2.branch(repo) : string(LibGit2.GitHash(LibGit2.head(repo)))
+                # The default branch of the remote may have changed since the repo was cloned (#3434)
+                default_branch = freshly_cloned || Pkg.OFFLINE_MODE[] ? nothing :
+                    GitTools.remote_default_branch(repo, repo_source_typed::String)
+                pkg.repo.rev = something(
+                    default_branch,
+                    LibGit2.isattached(repo) ? LibGit2.branch(repo) : string(LibGit2.GitHash(LibGit2.head(repo)))
+                )
             end
             rev_or_hash = pkg.tree_hash === nothing ? pkg.repo.rev : pkg.tree_hash
             obj_branch = get_object_or_branch(repo, rev_or_hash)
