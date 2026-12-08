@@ -76,6 +76,17 @@ end
 
 end
 
+@testset "lz4-compressed tarballs are rejected with a clear error (#4875)" begin
+    mktempdir() do dir
+        # An lz4 frame: magic number, frame descriptor, then an empty end mark
+        tarball_path = joinpath(dir, "a.tar.lz4")
+        write(tarball_path, UInt8[0x04, 0x22, 0x4d, 0x18, 0x64, 0x40, 0xa7, 0x00, 0x00, 0x00, 0x00])
+        @test detect_archive_format(tarball_path) == "lz4"
+        @test_throws "lz4-compressed archives are not supported" unpack(tarball_path, joinpath(dir, "dest"))
+        @test !ispath(joinpath(dir, "dest"))
+    end
+end
+
 @testset "Uncompressed tarballs" begin
     mktempdir() do dir
         src = mkpath(joinpath(dir, "src"))
