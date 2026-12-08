@@ -431,6 +431,12 @@ end
                             catch err
                                 @test err isa PkgError
                                 @test err.msg == "Package TestFailure errored during testing"
+                                # The backtrace of a test failure only points into Pkg, don't show it (#3482)
+                                bt = catch_backtrace()
+                                @test !isempty(bt)
+                                @test sprint(showerror, err, bt) == err.msg
+                                stack = Base.ExceptionStack([(exception = LoadError("runtests.jl", 1, err), backtrace = bt)])
+                                @test !occursin("Stacktrace", sprint(Base.display_error, stack))
                             end
                         end
                     end
