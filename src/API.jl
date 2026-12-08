@@ -601,11 +601,7 @@ function up(
     if update_registry
         # Updating packages that are not from a registry (#3496) only needs a registry for
         # their dependencies, so the registry is not forced to update for them.
-        only_unregistered = !isempty(pkgs) && all(pkgs) do pkg
-            entry = manifest_info(ctx.env.manifest, pkg.uuid)
-            entry !== nothing && (entry.path !== nothing || entry.repo.source !== nothing)
-        end
-        if only_unregistered
+        if Operations.all_tracking_path_or_repo(ctx.env.manifest, pkgs)
             Operations.update_registries(ctx; force = false, update_cooldown = Day(1))
         else
             Operations.update_registries(ctx; force = true)

@@ -3047,6 +3047,14 @@ function update_registries(ctx::Context; force::Bool = true, kwargs...)
     return UPDATED_REGISTRY_THIS_SESSION[] = true
 end
 
+# Whether `pkgs` is not empty and all its packages are tracked by a path or a repo in `manifest`
+function all_tracking_path_or_repo(manifest::Manifest, pkgs::Vector{PackageSpec})
+    return !isempty(pkgs) && all(pkgs) do pkg
+        entry = manifest_info(manifest, pkg.uuid)
+        entry !== nothing && (entry.path !== nothing || entry.repo.source !== nothing)
+    end
+end
+
 function is_all_registered(registries::Vector{Registry.RegistryInstance}, pkgs::Vector{PackageSpec})
     pkgs = filter(tracking_registered_version, pkgs)
     for pkg in pkgs

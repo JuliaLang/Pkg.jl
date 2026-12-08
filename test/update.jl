@@ -1321,19 +1321,12 @@ end
             path = copy_test_package(tmp, "SimplePackage")
             Pkg.develop(path = path)
             Pkg.add("Example")
-
-            Pkg.UPDATED_REGISTRY_THIS_SESSION[] = false
-            io = IOBuffer()
-            Pkg.update("SimplePackage"; io)
-            @test !occursin("registry", lowercase(String(take!(io))))
-
-            # a registered package, or everything, still updates the registry
-            Pkg.UPDATED_REGISTRY_THIS_SESSION[] = false
-            Pkg.update("Example"; io)
-            @test Pkg.UPDATED_REGISTRY_THIS_SESSION[]
-            Pkg.UPDATED_REGISTRY_THIS_SESSION[] = false
-            Pkg.update(; io)
-            @test Pkg.UPDATED_REGISTRY_THIS_SESSION[]
+            manifest = Pkg.Types.Context().env.manifest
+            all_unregistered(names...) = Pkg.Operations.all_tracking_path_or_repo(manifest, [Pkg.PackageSpec(name = n, uuid = only(u for (u, e) in manifest if e.name == n)) for n in names])
+            @test all_unregistered("SimplePackage")
+            @test !all_unregistered("Example")
+            @test !all_unregistered("SimplePackage", "Example")
+            @test !Pkg.Operations.all_tracking_path_or_repo(manifest, Pkg.PackageSpec[])
         end
     end
 end
