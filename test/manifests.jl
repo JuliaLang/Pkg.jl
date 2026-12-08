@@ -262,6 +262,39 @@ end
                 end
             end
         end
+        @testset "changes to developed packages make the manifest out of sync (#4103)" begin
+            isolate(loaded_depot = true) do
+                mktempdir() do dir
+                    dev_path = joinpath(dir, "DevedDep")
+                    Pkg.generate(dev_path; io = devnull)
+                    Pkg.activate(joinpath(dir, "Project"))
+                    Pkg.develop(path = dev_path)
+                    @test Pkg.is_manifest_current(Pkg.Types.Context()) === true
+
+                    # A new dependency of the developed package
+                    Pkg.activate(dev_path)
+                    Pkg.add(name = "Example", version = "0.5.3")
+                    Pkg.activate(joinpath(dir, "Project"))
+                    @test Pkg.is_manifest_current(Pkg.Types.Context()) === false
+                    Pkg.resolve()
+                    @test Pkg.is_manifest_current(Pkg.Types.Context()) === true
+
+                    # A compat entry of the developed package that the manifest does not satisfy
+                    Pkg.activate(dev_path)
+                    Pkg.compat("Example", "0.4")
+                    Pkg.activate(joinpath(dir, "Project"))
+                    @test Pkg.is_manifest_current(Pkg.Types.Context()) === false
+                    Pkg.update()
+                    @test Pkg.is_manifest_current(Pkg.Types.Context()) === true
+
+                    # A compat entry that the manifest satisfies does not need a resolve
+                    Pkg.activate(dev_path)
+                    Pkg.compat("Example", "0.4, 0.5")
+                    Pkg.activate(joinpath(dir, "Project"))
+                    @test Pkg.is_manifest_current(Pkg.Types.Context()) === true
+                end
+            end
+        end
         @testset "project_hash for identifying out of sync manifest" begin
             isolate(loaded_depot = true) do
                 iob = IOBuffer()

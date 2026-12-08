@@ -5071,7 +5071,28 @@ function is_manifest_current(env::EnvCache)
     recorded_hash = env.manifest.project_hash
     # Manifest doesn't have a hash of the source Project recorded
     recorded_hash === nothing && return nothing
-    return string(recorded_hash) == Types.workspace_resolve_hash(env)
+    string(recorded_hash) == Types.workspace_resolve_hash(env) || return false
+    return path_deps_current(env)
+end
+
+# Whether the dependencies and compat of the packages tracked by path (e.g. developed packages)
+# still match what was resolved into the manifest, their project files are not part of the hash.
+function path_deps_current(env::EnvCache)
+    for (uuid, entry) in env.manifest
+        entry.path === nothing && continue
+        project_file = projectfile_path(source_path(env.manifest_file, entry); strict = true)
+        project_file === nothing && continue
+        project = read_project(project_file)
+        project.deps == entry.deps && project.weakdeps == entry.weakdeps || return false
+        for (name, dep_uuid) in project.deps
+            compat = get_compat_override_workspace(env, name)
+            compat === nothing && (compat = get_compat(project, name))
+            dep = get(env.manifest, dep_uuid, nothing)
+            dep === nothing && return false
+            dep.version isa VersionNumber && !(dep.version in compat) && return false
+        end
+    end
+    return true
 end
 
 # Returns true when the manifest cannot be used as-is and would need a re-resolve
