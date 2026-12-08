@@ -1315,4 +1315,27 @@ end
     end
 end
 
+@testset "update of unregistered packages does not force a registry update (#3496)" begin
+    isolate(loaded_depot = true) do
+        mktempdir() do tmp
+            path = copy_test_package(tmp, "SimplePackage")
+            Pkg.develop(path = path)
+            Pkg.add("Example")
+
+            Pkg.UPDATED_REGISTRY_THIS_SESSION[] = false
+            io = IOBuffer()
+            Pkg.update("SimplePackage"; io)
+            @test !occursin("registry", lowercase(String(take!(io))))
+
+            # a registered package, or everything, still updates the registry
+            Pkg.UPDATED_REGISTRY_THIS_SESSION[] = false
+            Pkg.update("Example"; io)
+            @test Pkg.UPDATED_REGISTRY_THIS_SESSION[]
+            Pkg.UPDATED_REGISTRY_THIS_SESSION[] = false
+            Pkg.update(; io)
+            @test Pkg.UPDATED_REGISTRY_THIS_SESSION[]
+        end
+    end
+end
+
 end # module

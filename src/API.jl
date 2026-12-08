@@ -587,7 +587,6 @@ function up(
     if update_registry
         Operations.ensure_manifest_registries!(ctx)
         Registry.download_default_registries(ctx.io)
-        Operations.update_registries(ctx; force = true)
     end
     Operations.prune_manifest(ctx.env)
     if isempty(pkgs)
@@ -598,6 +597,19 @@ function up(
         project_deps_resolve!(ctx.env, pkgs)
         manifest_resolve!(ctx.env.manifest, pkgs)
         ensure_resolved(ctx, ctx.env.manifest, pkgs)
+    end
+    if update_registry
+        # Updating packages that are not from a registry (#3496) only needs a registry for
+        # their dependencies, so the registry is not forced to update for them.
+        only_unregistered = !isempty(pkgs) && all(pkgs) do pkg
+            entry = manifest_info(ctx.env.manifest, pkg.uuid)
+            entry !== nothing && (entry.path !== nothing || entry.repo.source !== nothing)
+        end
+        if only_unregistered
+            Operations.update_registries(ctx; force = false, update_cooldown = Day(1))
+        else
+            Operations.update_registries(ctx; force = true)
+        end
     end
     for pkg in pkgs
         update_source_if_set(ctx.env, pkg)
