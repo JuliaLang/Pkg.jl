@@ -285,7 +285,7 @@ Base.@kwdef mutable struct Project
     version::Union{VersionTypes, Nothing} = nothing
     manifest::Union{String, Nothing} = nothing
     entryfile::Union{String, Nothing} = nothing
-    julia_syntax_version::Union{VersionTypes, Nothing} = nothing
+    julia_edition::Union{VersionNumber, Nothing} = nothing
     # Sections
     deps::Dict{String, UUID} = Dict{String, UUID}()
     # deps that are also in weakdeps for backwards compat
@@ -309,7 +309,7 @@ Base.hash(t::Project, h::UInt) = foldr(hash, [getfield(t, x) for x in _project_c
 # An independent copy: nothing mutable is shared except the (never mutated) comments
 Base.copy(p::Project) = Project(
     deepcopy_toml(p.other), p.comments,
-    p.name, p.uuid, p.version, p.manifest, p.entryfile, p.julia_syntax_version,
+    p.name, p.uuid, p.version, p.manifest, p.entryfile, p.julia_edition,
     copy(p.deps), copy(p._deps_weak), copy(p.weakdeps), copy_exts(p.exts), copy(p.extras),
     copy_values(p.targets), copy_values(p.apps), copy_values(p.compat), copy_values(p.compat_overrides),
     copy_values(p.sources), deepcopy_toml(p.workspace), p.readonly,
@@ -330,7 +330,7 @@ Base.@kwdef mutable struct PackageEntry
     uuid::Union{Nothing, UUID} = nothing
     apps::Dict{String, AppInfo} = Dict{String, AppInfo}() # used by AppManifest.toml
     registries::Vector{String} = String[]
-    julia_syntax_version::Union{VersionTypes, Nothing} = nothing
+    julia_edition::Union{VersionNumber, Nothing} = nothing
     other::Union{Dict, Nothing} = nothing
 end
 Base.:(==)(t1::PackageEntry, t2::PackageEntry) = t1.name == t2.name &&
@@ -345,14 +345,14 @@ Base.:(==)(t1::PackageEntry, t2::PackageEntry) = t1.name == t2.name &&
     t1.exts == t2.exts &&
     t1.uuid == t2.uuid &&
     t1.apps == t2.apps &&
-    t1.julia_syntax_version == t2.julia_syntax_version &&
+    t1.julia_edition == t2.julia_edition &&
     t1.registries == t2.registries
 # omits `other`
-Base.hash(x::PackageEntry, h::UInt) = foldr(hash, [x.name, x.version, x.path, x.entryfile, x.pinned, x.repo, x.tree_hash, x.deps, x.weakdeps, x.exts, x.uuid, x.registries, x.julia_syntax_version], init = h)  # omits `other`
+Base.hash(x::PackageEntry, h::UInt) = foldr(hash, [x.name, x.version, x.path, x.entryfile, x.pinned, x.repo, x.tree_hash, x.deps, x.weakdeps, x.exts, x.uuid, x.registries, x.julia_edition], init = h)  # omits `other`
 Base.copy(x::PackageEntry) = PackageEntry(
     x.name, x.version, x.path, x.entryfile, x.pinned, copy(x.repo), x.tree_hash,
     copy(x.deps), copy(x.weakdeps), copy_exts(x.exts), x.uuid, copy_values(x.apps),
-    copy(x.registries), x.julia_syntax_version, deepcopy_toml(x.other),
+    copy(x.registries), x.julia_edition, deepcopy_toml(x.other),
 )
 
 """

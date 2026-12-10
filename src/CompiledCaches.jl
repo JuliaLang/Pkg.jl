@@ -95,7 +95,7 @@ function read_cache_header(io::IO, path::String)
     read_cstring(io) # OS
     read_cstring(io) # arch
     julia_version = VersionNumber(read_cstring(io))
-    # 12: Julia 1.10 to 1.13, 13: syntax version, 14: header flags, 15: GC ABI,
+    # 12: Julia 1.10 to 1.13, 13: edition, 14: header flags, 15: GC ABI,
     # 16: second cache flags byte, 17 and 18: no change to the header
     12 <= format <= 18 || return nothing
     if format <= 13
@@ -114,7 +114,7 @@ function read_cache_header(io::IO, path::String)
     skip(io, 16) # datastartpos, dataendpos
 
     # The part written by `write_header` in `base/loading.jl`; see `_parse_cache_header`
-    skip(io, format >= 16 ? 3 : format >= 13 ? 2 : 1) # cache flags (and syntax version)
+    skip(io, format >= 16 ? 3 : format >= 13 ? 2 : 1) # cache flags (and edition)
     modules = read_module_list(io, checksum, false)
     check(!isempty(modules))
     totbytes = read(io, Int64)

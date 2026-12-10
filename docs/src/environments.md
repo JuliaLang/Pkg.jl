@@ -56,8 +56,8 @@ registries = "General"
 uuid = "7876af07-990d-54b4-ab0e-23690620f79a"
 version = "0.5.5"
 
-    [deps.Example.syntax]
-    julia_version = "1.0.0"
+    [deps.Example.julia]
+    edition = "1.13"
 
 [registries.General]
 url = "https://github.com/JuliaRegistries/General.git"
