@@ -265,7 +265,7 @@ end
     project.workspace = read_project_workspace(get(raw, "workspace", nothing), project)
     project.apps = read_project_apps(get(raw, "apps", nothing), project)
     project.readonly = get(raw, "readonly", false)::Bool
-    project.julia_syntax_version = read_edition(raw)
+    project.julia_edition = read_edition(raw)
 
     # Handle deps in both [deps] and [weakdeps]
     project._deps_weak = Dict(intersect(project.deps, project.weakdeps))
@@ -350,7 +350,7 @@ function destructure(project::Project)::Dict
     # `syntax.julia_version` is the old name of `julia.edition`; it can hold any version, so
     # what is written is the closest edition this Julia supports
     delete!(raw, "syntax")
-    v = project.julia_syntax_version
+    v = project.julia_edition
     entry!("julia", v === nothing ? nothing : Dict("edition" => Base.edition_string(Base.supported_edition(v))))
 
     # Only write readonly if it's true (not the default false)

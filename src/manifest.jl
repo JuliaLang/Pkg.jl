@@ -271,7 +271,7 @@ end
                     weakdeps = read_deps(get(info::Dict, "weakdeps", nothing)::Union{Nothing, Dict{String, Any}, Vector{String}})
                     entry.apps = read_apps(get(info::Dict, "apps", nothing)::Union{Nothing, Dict{String, Any}})
                     entry.exts = read_exts(get(info, "extensions", nothing)::Union{Nothing, Dict{String, Any}})
-                    entry.julia_syntax_version = read_edition(info::Dict)
+                    entry.julia_edition = read_edition(info::Dict)
                 catch
                     # TODO: Should probably not unconditionally log something
                     # @debug "Could not parse manifest entry for `$name`" manifest_path
@@ -424,7 +424,7 @@ function destructure(manifest::Manifest)::Dict
         entry!(new_entry, "repo-url", repo_source)
         entry!(new_entry, "repo-rev", entry.repo.rev)
         entry!(new_entry, "repo-subdir", entry.repo.subdir)
-        v = entry.julia_syntax_version
+        v = entry.julia_edition
         if write_v2_2 && v !== nothing
             # `syntax.julia_version` is the old name of `julia.edition`
             delete!(new_entry, "syntax")

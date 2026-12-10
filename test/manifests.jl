@@ -439,7 +439,7 @@ end
             @test entry["julia"] == Dict("edition" => "1.14")
             @test !haskey(entry, "syntax")
             m2 = Pkg.Types.read_manifest(IOBuffer(sprint(Pkg.Types.write_manifest, m)))
-            @test m2[UUID("e127e659-a899-4a00-b565-5b74face18ba")].julia_syntax_version == v"1.14"
+            @test m2[UUID("e127e659-a899-4a00-b565-5b74face18ba")].julia_edition == v"1.14"
         end
         @testset "julia.edition has to be a supported edition" begin
             manifest = read(joinpath(@__DIR__, "manifest", "good", "withversion.toml"), String)

@@ -518,8 +518,8 @@ correct syntax version.
 """
 function get_project_syntax_version(p::Project)::VersionNumber
     # First check the julia.edition entry of the project file
-    if p.julia_syntax_version !== nothing
-        return p.julia_syntax_version
+    if p.julia_edition !== nothing
+        return p.julia_edition
     end
 
     # If not found, default to minimum(compat["julia"])
@@ -556,7 +556,7 @@ function fixups_from_projectfile!(ctx::Context; tmpdir::Union{Nothing, String} =
             old = manifest_info(env.original_manifest, pkg.uuid)
             if old !== nothing && old.version == pkg.version
                 pkg.exts = old.exts
-                pkg.julia_syntax_version = old.julia_syntax_version
+                pkg.julia_edition = old.julia_edition
             end
             # pkg.entryfile = p.entryfile # TODO: STDLIBS_BY_VERSION doesn't record this
             for (name, uuid) in pkg.weakdeps
@@ -581,7 +581,7 @@ function fixups_from_projectfile!(ctx::Context; tmpdir::Union{Nothing, String} =
                 pkg.weakdeps = p.weakdeps
                 pkg.exts = p.exts
                 pkg.entryfile = p.entryfile
-                pkg.julia_syntax_version = get_project_syntax_version(p)
+                pkg.julia_edition = get_project_syntax_version(p)
 
                 for (name, _) in p.weakdeps
                     if !haskey(p.deps, name)
@@ -621,14 +621,14 @@ function reuse_project_info!(ctx::Context)
         entry.version isa VersionNumber || continue
         old_entry = manifest_info(ctx.env.original_manifest, uuid)
         old_entry === nothing && continue
-        syntax_version = old_entry.julia_syntax_version
+        syntax_version = old_entry.julia_edition
         (old_entry.tree_hash == entry.tree_hash && syntax_version !== nothing) || continue
         syntax_version == OLDEST_SYNTAX_VERSION ||
             syntax_version == registry_julia_compat_lower(ctx.registries, uuid, entry.version) || continue
         entry.weakdeps = copy(old_entry.weakdeps)
         entry.exts = copy(old_entry.exts)
         entry.entryfile = old_entry.entryfile
-        entry.julia_syntax_version = old_entry.julia_syntax_version
+        entry.julia_edition = old_entry.julia_edition
         for name in keys(entry.weakdeps)
             haskey(old_entry.deps, name) || delete!(entry.deps, name)
         end

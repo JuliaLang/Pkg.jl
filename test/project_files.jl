@@ -90,15 +90,15 @@ end
     end
     # `syntax.julia_version` is the old name of `julia.edition`
     let read_str = str -> Pkg.Types.read_project(IOBuffer(str))
-        @test read_str("""julia.edition = "1.14" """).julia_syntax_version == v"1.14"
-        @test read_str("""syntax.julia_version = "1.14" """).julia_syntax_version == v"1.14"
+        @test read_str("""julia.edition = "1.14" """).julia_edition == v"1.14"
+        @test read_str("""syntax.julia_version = "1.14" """).julia_edition == v"1.14"
         both = read_str(
             """
             julia.edition = "1.14"
             syntax.julia_version = "1.13"
             """
         )
-        @test both.julia_syntax_version == v"1.14"
+        @test both.julia_edition == v"1.14"
         @test Pkg.Types.destructure(both) == Dict("julia" => Dict("edition" => "1.14"))
         # the old name can hold any version; a supported edition is written in its place
         written(v) = Pkg.Types.destructure(read_str("""syntax.julia_version = "$v" """))["julia"]["edition"]
