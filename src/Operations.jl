@@ -497,26 +497,26 @@ function update_manifest!(env::EnvCache, pkgs::Vector{PackageSpec}, deps_map, @n
     return record_project_hash(env, julia_version)
 end
 
-const OLDEST_SYNTAX_VERSION = VersionNumber(Base.OLDEST_EDITION...)
+const OLDEST_EDITION = VersionNumber(Base.OLDEST_EDITION...)
 
 """
-    get_project_syntax_version(p::Project) -> VersionNumber
+    get_project_edition(p::Project) -> VersionNumber
 
-Extract the syntax version from a Project.
+Extract the edition from a Project.
 
-This function determines which version of Julia syntax a package uses, following
+This function determines which edition of Julia a package uses, following
 this precedence order:
 
 1. If `julia.edition` (or `syntax.julia_version`, its old name) is present in the
    Project.toml, use that value
 2. If `compat.julia` is specified, use the minimum version from the compat range
-3. Otherwise, default to the oldest.
+3. Otherwise, default to the oldest edition.
 
 This information is used to populate the `julia.edition` field in the
 Manifest.toml, allowing Base's loading system to parse each package with the
-correct syntax version.
+correct edition.
 """
-function get_project_syntax_version(p::Project)::VersionNumber
+function get_project_edition(p::Project)::VersionNumber
     # First check the julia.edition entry of the project file
     if p.julia_edition !== nothing
         return p.julia_edition
@@ -534,7 +534,7 @@ function get_project_syntax_version(p::Project)::VersionNumber
     end
 
     # Finally, if neither of those are set, default to the oldest edition
-    return OLDEST_SYNTAX_VERSION
+    return OLDEST_EDITION
 end
 
 # This has to be done after the packages have been downloaded
@@ -552,7 +552,7 @@ function fixups_from_projectfile!(ctx::Context; tmpdir::Union{Nothing, String} =
             p = stdlibs[pkg.uuid]
             pkg.weakdeps = Dict{String, Base.UUID}(stdlibs[uuid].name => uuid for uuid in p.weakdeps)
             # pkg.exts = p.exts # TODO: STDLIBS_BY_VERSION doesn't record this
-            # Until it does, keep the extensions and syntax version of an entry that kept its version
+            # Until it does, keep the extensions and edition of an entry that kept its version
             old = manifest_info(env.original_manifest, pkg.uuid)
             if old !== nothing && old.version == pkg.version
                 pkg.exts = old.exts
@@ -581,7 +581,7 @@ function fixups_from_projectfile!(ctx::Context; tmpdir::Union{Nothing, String} =
                 pkg.weakdeps = p.weakdeps
                 pkg.exts = p.exts
                 pkg.entryfile = p.entryfile
-                pkg.julia_edition = get_project_syntax_version(p)
+                pkg.julia_edition = get_project_edition(p)
 
                 for (name, _) in p.weakdeps
                     if !haskey(p.deps, name)
@@ -594,8 +594,8 @@ function fixups_from_projectfile!(ctx::Context; tmpdir::Union{Nothing, String} =
     return prune_manifest(env)
 end
 
-# The lower bound of a package version's julia compat in the registry, which is where its syntax
-# version comes from when the package does not set one.
+# The lower bound of a package version's julia compat in the registry, which is where its edition
+# comes from when the package does not set one.
 function registry_julia_compat_lower(registries::Vector{Registry.RegistryInstance}, uuid::UUID, version::VersionNumber)
     for reg in registries
         reg_pkg = get(reg, uuid, nothing)
@@ -611,9 +611,9 @@ function registry_julia_compat_lower(registries::Vector{Registry.RegistryInstanc
 end
 
 # An unchanged entry can keep what the previous manifest recorded from the package's project file.
-# Only a Pkg that records the syntax version records all of it. The syntax version can also default
-# to the Julia version that wrote the manifest, so it is only kept if it is the julia compat bound
-# it would otherwise come from, or if it is the version it would default to now.
+# Only a Pkg that records the edition records all of it. The edition can also default to the Julia
+# version that wrote the manifest, so it is only kept if it is the julia compat bound it would
+# otherwise come from, or if it is the edition it would default to now.
 function reuse_project_info!(ctx::Context)
     reused = Set{UUID}()
     for (uuid, entry) in ctx.env.manifest
@@ -621,10 +621,10 @@ function reuse_project_info!(ctx::Context)
         entry.version isa VersionNumber || continue
         old_entry = manifest_info(ctx.env.original_manifest, uuid)
         old_entry === nothing && continue
-        syntax_version = old_entry.julia_edition
-        (old_entry.tree_hash == entry.tree_hash && syntax_version !== nothing) || continue
-        syntax_version == OLDEST_SYNTAX_VERSION ||
-            syntax_version == registry_julia_compat_lower(ctx.registries, uuid, entry.version) || continue
+        edition = old_entry.julia_edition
+        (old_entry.tree_hash == entry.tree_hash && edition !== nothing) || continue
+        edition == OLDEST_EDITION ||
+            edition == registry_julia_compat_lower(ctx.registries, uuid, entry.version) || continue
         entry.weakdeps = copy(old_entry.weakdeps)
         entry.exts = copy(old_entry.exts)
         entry.entryfile = old_entry.entryfile

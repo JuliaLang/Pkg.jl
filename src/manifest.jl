@@ -361,7 +361,7 @@ function destructure(manifest::Manifest)::Dict
     end
 
     # Registries are only part of the manifest from format 2.1, and the environment
-    # info and syntax versions from 2.2
+    # info and editions from 2.2
     write_registries = manifest.manifest_format >= v"2.1.0"
     write_v2_2 = manifest.manifest_format >= v"2.2.0"
 

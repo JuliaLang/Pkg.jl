@@ -429,7 +429,7 @@ end
         @testset "defaults to the oldest edition" begin
             # as Base does for a package with neither julia.edition nor a julia compat
             p = Pkg.Types.Project()
-            @test Pkg.Operations.get_project_syntax_version(p) == VersionNumber(Base.OLDEST_EDITION...)
+            @test Pkg.Operations.get_project_edition(p) == VersionNumber(Base.OLDEST_EDITION...)
         end
         @testset "is written as julia.edition" begin
             # `withversion.toml` records editions under the old name `syntax.julia_version`
