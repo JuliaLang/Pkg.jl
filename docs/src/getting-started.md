@@ -175,6 +175,29 @@ This returns you to the default `@v{{VERSION}}` environment. There is no separat
 
 For more information about environments, see the [Working with Environments](@ref Working-with-Environments) section of the documentation.
 
+## Which commands do I need?
+
+Press `]` at the Julia prompt and follow one branch in the Pkg REPL.
+For an existing project, start Julia in the directory containing its `Project.toml`.
+
+```text
+                  What are you working on?
+                 ┌───────────┴───────────┐
+          A new project          A project you cloned
+                 │                       │
+          activate tutorial          activate .
+                 │                       │
+            add Example              instantiate
+                 │                       │
+                 └───────────┬───────────┘
+                           status
+```
+
+`add Example` records a new dependency in the active project.
+`instantiate` installs the project's dependencies, using the versions in
+`Manifest.toml` when present. In either case, `status` shows the project's
+direct dependencies.
+
 ## Asking for Help
 
 If you are ever stuck, you can ask `Pkg` for help:
