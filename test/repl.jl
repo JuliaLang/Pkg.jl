@@ -677,6 +677,12 @@ end
         @test api == Pkg.rm
         @test isempty(args)
         @test opts == Dict(:all_pkgs => true)
+        api, args, opts = first(Pkg.pkg"rm --weak Example")
+        @test args == [Pkg.PackageSpec(; name = "Example")]
+        @test opts == Dict(:target => :weakdeps)
+        api, args, opts = first(Pkg.pkg"rm -e Example")
+        @test args == [Pkg.PackageSpec(; name = "Example")]
+        @test opts == Dict(:target => :extras)
         # multiple packages, quoted names, and the `remove` alias
         for input in ("rm Example Random", "rm Example,Random", "remove \"Example\" 'Random'", "remove 'Example' Random")
             api, args, opts = first(Pkg.REPLMode.pkgstr(input))

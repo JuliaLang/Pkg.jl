@@ -96,6 +96,60 @@ import LibGit2
         end
     end
 
+    @testset "rm weak dependencies and extras (#3741)" begin
+        isolate(loaded_depot = true) do
+            mktempdir() do dir
+                exuuid = "7876af07-990d-54b4-ab0e-23690620f79a"
+                project_file = joinpath(dir, "Project.toml")
+                write(
+                    project_file, """
+                    name = "Foo"
+                    uuid = "1d3a8d5a-6b9f-4c3e-9f0a-3c1f7b0a2d11"
+
+                    [weakdeps]
+                    Example = "$exuuid"
+                    Random = "9a3f8284-a2c9-5f02-9a11-845980a1fd5c"
+
+                    [extensions]
+                    RandomExt = "Random"
+
+                    [extras]
+                    Test = "8dfed614-e22c-5e08-85e1-65c5234f0b40"
+
+                    [compat]
+                    Example = "0.5"
+
+                    [targets]
+                    test = ["Test"]
+                    """
+                )
+                Pkg.activate(dir)
+                @test_throws "package `Example` is in [weakdeps], use `pkg> rm --weak Example`" Pkg.rm("Example")
+                @test_throws "use `pkg> rm --extra Test`" Pkg.rm("Test")
+                @test_throws "is not in [weakdeps]" Pkg.rm("Test"; target = :weakdeps)
+                @test_throws "is a trigger of extension `RandomExt`" Pkg.rm("Random"; target = :weakdeps)
+                @test_throws "only be removed from the project" Pkg.rm("Example"; target = :weakdeps, mode = Pkg.PKGMODE_MANIFEST)
+
+                Pkg.rm("Example"; target = :weakdeps)
+                proj = Pkg.Types.read_project(project_file)
+                @test collect(keys(proj.weakdeps)) == ["Random"]
+                @test isempty(proj.compat)
+
+                Pkg.rm(Pkg.PackageSpec(uuid = Base.UUID("8dfed614-e22c-5e08-85e1-65c5234f0b40")); target = :extras)
+                proj = Pkg.Types.read_project(project_file)
+                @test isempty(proj.extras)
+                @test isempty(proj.targets)
+
+                # a package in both [deps] and [weakdeps] is only a weak dependency
+                write(project_file, "[deps]\nExample = \"$exuuid\"\n\n[weakdeps]\nExample = \"$exuuid\"\n")
+                Pkg.rm("Example"; target = :weakdeps)
+                proj = Pkg.Types.read_project(project_file)
+                @test isempty(proj.deps) && isempty(proj.weakdeps)
+                @test !occursin("Example", read(project_file, String))
+            end
+        end
+    end
+
     isolate(loaded_depot = false) do
         mktempdir() do dir
             Pkg.Registry.add("General")

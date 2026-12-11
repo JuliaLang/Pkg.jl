@@ -92,12 +92,14 @@ compound_declarations = [
                 PSA[:name => "project", :short_name => "p", :api => :mode => PKGMODE_PROJECT],
                 PSA[:name => "manifest", :short_name => "m", :api => :mode => PKGMODE_MANIFEST],
                 PSA[:name => "all", :api => :all_pkgs => true],
+                PSA[:name => "weak", :short_name => "w", :api => :target => :weakdeps],
+                PSA[:name => "extra", :short_name => "e", :api => :target => :extras],
             ],
             :completions => :complete_installed_packages,
             :description => "remove packages from project or manifest",
             :help => md"""
-                    [rm|remove] [-p|--project] pkg[=uuid] ...
-                    [rm|remove] [-p|--project] [--all]
+                    [rm|remove] [-p|--project] [-w|--weak] [-e|--extra] pkg[=uuid] ...
+                    [rm|remove] [-p|--project] [-w|--weak] [-e|--extra] [--all]
 
                 Remove package `pkg` from the project file. Since the name `pkg` can only
                 refer to one package in a project this is unambiguous, but you can specify
@@ -107,6 +109,8 @@ compound_declarations = [
                 the project. Project mode operation is the default, so passing `-p` or
                 `--project` is optional unless it is preceded by the `-m` or `--manifest`
                 options at some earlier point. All packages can be removed by passing `--all`.
+                With `-w`/`--weak` or `-e`/`--extra` the package is removed from `[weakdeps]` or
+                `[extras]` instead.
 
                     [rm|remove] [-m|--manifest] pkg[=uuid] ...
                     [rm|remove] [-m|--manifest] [--all]
