@@ -646,6 +646,8 @@ end
 end
 
 if :version in fieldnames(Base.PkgOrigin)
+    sysimage_origin(version) = (origin = Base.PkgOrigin(); origin.version = version; origin)
+
     @testset "sysimage functionality" begin
         old_sysimage_modules = copy(Base._sysimage_modules)
         old_pkgorigins = copy(Base.pkgorigins)
@@ -653,7 +655,7 @@ if :version in fieldnames(Base.PkgOrigin)
             # Fake having a packages in the sysimage.
             json_pkgid = Base.PkgId(json_uuid, "JSON")
             push!(Base._sysimage_modules, json_pkgid)
-            Base.pkgorigins[json_pkgid] = Base.PkgOrigin(nothing, nothing, v"0.20.1")
+            Base.pkgorigins[json_pkgid] = sysimage_origin(v"0.20.1")
             isolate(loaded_depot = true) do
                 Pkg.add("JSON"; io = devnull)
                 Pkg.dependencies(json_uuid) do pkg
@@ -689,7 +691,7 @@ if :version in fieldnames(Base.PkgOrigin)
         try
             # The sysimage has v1.0.0+1, which was re-registered with the same tree as v1.0.0+3
             push!(Base._sysimage_modules, jll_pkgid)
-            Base.pkgorigins[jll_pkgid] = Base.PkgOrigin(nothing, nothing, v"1.0.0+1")
+            Base.pkgorigins[jll_pkgid] = sysimage_origin(v"1.0.0+1")
             mktempdir() do reg
                 mkpath(joinpath(reg, "F", "FakeJLL_jll"))
                 write(
