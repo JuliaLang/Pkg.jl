@@ -801,8 +801,11 @@ function collect_developed!(env::EnvCache, pkg::PackageSpec, developed::Vector{P
     source = source_path(env.manifest_file, pkg)
     source_env = EnvCache(projectfile_path(source))
     pkgs = load_project_deps(source_env.project, source_env.project_file, source_env.manifest, source_env.manifest_file)
+    source_uuid = pkg.uuid
     for pkg in pkgs
-        if pkg.uuid in seen
+        # the package itself is already known, and the other developed packages may
+        # have a newer source for it (#4351)
+        if pkg.uuid in seen || pkg.uuid == source_uuid
             continue
         end
         if is_tracking_path(pkg)
@@ -1173,12 +1176,25 @@ function resolve_versions!(
     names = Dict{UUID, String}(uuid => info.name for (uuid, info) in stdlib_infos())
     # recursive search for packages which are tracking a path
     developed = collect_developed(env, pkgs)
-    # But we only want to use information for those packages that we don't know about
+    # But we only want to use information for those packages that we don't know about,
+    # or that are only in the manifest because of the `[sources]` of a developed dependency,
+    # which may have changed since the manifest was resolved (#4351)
     pkg_uuids = Set{UUID}(pkg.uuid for pkg in pkgs if !isnothing(pkg.uuid))
+    direct_uuids = Set{UUID}(values(env.project.deps))
+    for project in values(env.workspace)
+        union!(direct_uuids, values(project.deps))
+    end
     for pkg in developed
         if !(pkg.uuid in pkg_uuids)
             push!(pkgs, pkg)
             push!(pkg_uuids, pkg.uuid)
+        elseif !(pkg.uuid in direct_uuids)
+            i = findfirst(p -> p.uuid == pkg.uuid, pkgs)::Int
+            known = pkgs[i]
+            if known.path != pkg.path || known.repo.source != pkg.repo.source ||
+                    known.repo.rev != pkg.repo.rev || known.repo.subdir != pkg.repo.subdir
+                pkgs[i] = pkg
+            end
         end
     end
     # this also sets pkg.version for fixed packages
