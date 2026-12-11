@@ -122,6 +122,13 @@ end
         @test args[1].version == "0.5.5"
         @test args[2].name == "Test"
         @test isempty(opts)
+        # Multiple packages that each have a version specifier (#4675)
+        for input in ("add Example@0.1 Scratch@0.1", "add Example@0.1, Scratch@0.1")
+            api, args, opts = first(Pkg.REPLMode.pkgstr(input))
+            @test api == Pkg.add
+            @test args == [Pkg.PackageSpec(; name = "Example", version = "0.1"), Pkg.PackageSpec(; name = "Scratch", version = "0.1")]
+            @test isempty(opts)
+        end
         # Comma separated packages, with and without whitespace
         for input in ("add Example, Random", "add Example,Random", "add Example Random")
             api, args, opts = first(Pkg.REPLMode.pkgstr(input))
