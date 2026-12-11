@@ -1376,6 +1376,22 @@ end
     end
 end
 
+@testset "add: UUID registered for a different name (#3853)" begin
+    isolate(loaded_depot = true) do
+        err = @test_throws PkgError Pkg.add(Pkg.PackageSpec(name = "NotExample", uuid = exuuid))
+        @test sprint(showerror, err.value) == "the UUID $exuuid of package `NotExample` is registered for package `Example`"
+        mktempdir() do dir
+            project_file = joinpath(dir, "Project.toml")
+            write(project_file, "[deps]\nNotExample = \"$exuuid\"\n")
+            Pkg.activate(dir)
+            err = @test_throws PkgError Pkg.add("NotExample")
+            @test occursin("is registered for package `Example`, check the UUID of `NotExample` in", sprint(showerror, err.value))
+            @test !isfile(joinpath(dir, "Manifest.toml"))
+            @test read(project_file, String) == "[deps]\nNotExample = \"$exuuid\"\n"
+        end
+    end
+end
+
 @testset "add: by VersionNumber and VersionRange" begin
     isolate(loaded_depot = true) do
         # VersionNumber

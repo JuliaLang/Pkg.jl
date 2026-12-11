@@ -465,6 +465,14 @@ function add(
             if length(findall(x -> x.uuid == pkg.uuid, pkgs)) > 1
                 pkgerror("it is invalid to specify multiple packages with the same UUID: $(err_rep(pkg))")
             end
+            if pkg.repo.source === nothing && pkg.path === nothing
+                registered = Types.registered_name(ctx.registries, pkg.uuid)
+                if registered !== nothing && registered != pkg.name
+                    hint = get(ctx.env.project.deps, pkg.name, nothing) == pkg.uuid ?
+                        ", check the UUID of `$(pkg.name)` in $(pathrepr(ctx.env.project_file))" : ""
+                    pkgerror("the UUID $(pkg.uuid) of package `$(pkg.name)` is registered for package `$registered`$hint")
+                end
+            end
             update_source_if_set(ctx.env, pkg)
         end
 
