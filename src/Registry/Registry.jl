@@ -65,20 +65,7 @@ RegistrySpec(;
 ) =
     RegistrySpec(name, isa(uuid, AbstractString) ? UUID(string(uuid)) : uuid, url, path, linked)
 
-"""
-    Pkg.Registry.add(registry::RegistrySpec)
-
-Add new package registries.
-
-The no-argument `Pkg.Registry.add()` will install the default registries.
-
-# Examples
-```julia
-Pkg.Registry.add("General")
-Pkg.Registry.add(uuid = "23338594-aafe-5451-b93e-139f81909106")
-Pkg.Registry.add(url = "https://github.com/JuliaRegistries/General.git")
-```
-"""
+# Documented in REPLMode/command_declarations.jl
 add(reg::Union{AbstractString, RegistrySpec}; kwargs...) = add([reg]; kwargs...)
 add(regs::Vector{<:AbstractString}; kwargs...) = add(RegistrySpec[RegistrySpec(name = name) for name in regs]; kwargs...)
 function add(; name = nothing, uuid = nothing, url = nothing, path = nothing, linked = nothing, kwargs...)
@@ -397,18 +384,7 @@ function download_registries(io::IO, regs::Vector{RegistrySpec}, depots::Union{S
     return nothing
 end
 
-"""
-    Pkg.Registry.rm(registry::String)
-    Pkg.Registry.rm(registry::RegistrySpec)
-
-Remove registries.
-
-# Examples
-```julia
-Pkg.Registry.rm("General")
-Pkg.Registry.rm(uuid = "23338594-aafe-5451-b93e-139f81909106")
-```
-"""
+# Documented in REPLMode/command_declarations.jl
 rm(reg::Union{AbstractString, RegistrySpec}; kwargs...) = rm([reg]; kwargs...)
 rm(regs::Vector{<:AbstractString}; kwargs...) = rm([RegistrySpec(name = name) for name in regs]; kwargs...)
 function rm(; name = nothing, uuid = nothing, url = nothing, path = nothing, linked = nothing, kwargs...)
@@ -491,21 +467,7 @@ function save_registry_update_log(d::Dict)
     return atomic_toml_write(pkg_reg_updated_file, d)
 end
 
-"""
-    Pkg.Registry.update()
-    Pkg.Registry.update(registry::RegistrySpec)
-    Pkg.Registry.update(registry::Vector{RegistrySpec})
-
-Update registries. If no registries are given, update
-all available registries.
-
-# Examples
-```julia
-Pkg.Registry.update()
-Pkg.Registry.update("General")
-Pkg.Registry.update(uuid = "23338594-aafe-5451-b93e-139f81909106")
-```
-"""
+# Documented in REPLMode/command_declarations.jl
 update(reg::Union{AbstractString, RegistrySpec}; kwargs...) = update([reg]; kwargs...)
 update(regs::Vector{<:AbstractString}; kwargs...) = update([RegistrySpec(name = name) for name in regs]; kwargs...)
 function update(; name = nothing, uuid = nothing, url = nothing, path = nothing, linked = nothing, kwargs...)
@@ -726,16 +688,7 @@ end
 end
 
 
-"""
-    Pkg.Registry.status()
-
-Display information about available registries.
-
-# Examples
-```julia
-Pkg.Registry.status()
-```
-"""
+# Documented in REPLMode/command_declarations.jl
 function status(io::IO = stderr_f())
     all_regs = reachable_registries(; all_copies = true)
     regs = unique(r -> r.uuid, all_regs; seen = Set{Union{UUID, Nothing}}())

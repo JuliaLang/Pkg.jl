@@ -434,26 +434,7 @@ function generate_shims_for_apps(info::PackageEntry)
 end
 
 
-"""
-    Pkg.Apps.add(pkg::Union{String, PackageSpec})
-    Pkg.Apps.add(; name, uuid, version, url, rev, path, subdir)
-
-Install the apps of package `pkg`. The package is installed into an isolated
-environment and shims for its apps are created in `~/.julia/bin` (which should
-be added to `PATH`). Apps can be added from a registry, a git URL, or a local
-path (which needs to be a git repository).
-
-If the package is already installed it is replaced, and all of its apps are
-installed again. A previous installation is kept if the installation fails.
-
-# Examples
-```julia
-Pkg.Apps.add("Runic")
-Pkg.Apps.add(name = "Runic", version = "1.5")
-Pkg.Apps.add(url = "https://github.com/fredrikekre/Runic.jl", rev = "master")
-Pkg.Apps.add(path = "path/to/Package")
-```
-"""
+# Documented in REPLMode/command_declarations.jl
 function add(pkg::Vector{PackageSpec})
     require_not_empty(pkg, :add)
     for p in pkg
@@ -524,19 +505,7 @@ function _add(pkg::PackageSpec; updating::Bool = false)
     return check_apps_in_path(entry.apps)
 end
 
-"""
-    Pkg.Apps.develop(pkg::Union{String, PackageSpec})
-    Pkg.Apps.develop(; name, uuid, version, url, rev, path, subdir)
-
-Like [`Pkg.Apps.add`](@ref) but the apps run directly from the developed
-project so changes made to it are immediately reflected in the apps.
-
-# Examples
-```julia
-Pkg.Apps.develop("Runic")
-Pkg.Apps.develop(path = "path/to/Package")
-```
-"""
+# Documented in REPLMode/command_declarations.jl
 function develop(pkg::Vector{PackageSpec})
     require_not_empty(pkg, :develop)
     for p in pkg
@@ -585,16 +554,7 @@ function _develop(pkg::PackageSpec)
 end
 
 
-"""
-    Pkg.Apps.update(name::Union{Nothing, String} = nothing)
-
-Update the package providing the app `name` (or the package named `name`) to
-the latest compatible version, or all installed apps if no name is given.
-For developed packages the dependencies of the project are updated instead.
-
-Apps of a package that have been removed with [`Pkg.Apps.rm`](@ref) are not
-installed again.
-"""
+# Documented in REPLMode/command_declarations.jl
 update(pkgs_or_apps::String) = update([pkgs_or_apps])
 function update(pkgs_or_apps::Vector)
     if isempty(pkgs_or_apps)
@@ -658,18 +618,7 @@ function update_package(ctx::Context, info::PackageEntry)
     return
 end
 
-"""
-    Pkg.Apps.relink(name::Union{Nothing, String} = nothing)
-
-Make the app `name` (or the apps of the package named `name`), or all installed
-apps if no name is given, run with the running julia instead of the julia they
-were installed with. The versions of the packages are kept, but the app
-environments are resolved again for the running julia when needed.
-
-Use this when the julia an app was installed with was removed (for example by
-juliaup) or to move apps to a newer julia. Apps whose package does not support
-the running julia according to its `julia` compat are skipped with a warning.
-"""
+# Documented in REPLMode/command_declarations.jl
 relink(pkgs_or_apps::String) = relink([pkgs_or_apps])
 function relink(pkgs_or_apps::Vector)
     if isempty(pkgs_or_apps)
@@ -728,12 +677,7 @@ function _relink(pkg::Union{PackageSpec, Nothing})
     return
 end
 
-"""
-    Pkg.Apps.status(name::Union{Nothing, String} = nothing)
-
-Show the installed apps, the version of their package, and the julia command
-used to run them. If `name` is given, limit the output to that app or package.
-"""
+# Documented in REPLMode/command_declarations.jl
 function status(pkgs_or_apps::Vector; io::IO = stdout_f())
     return if isempty(pkgs_or_apps)
         status(; io)
@@ -831,13 +775,7 @@ function require_not_empty(pkgs, f::Symbol)
     end
 end
 
-"""
-    Pkg.Apps.rm(name::String)
-
-Remove the app `name`, or all apps of the package named `name`. This removes
-the shims from `~/.julia/bin` and, when the last app of a package is removed,
-its app environment.
-"""
+# Documented in REPLMode/command_declarations.jl
 rm(pkgs_or_apps::String) = rm([pkgs_or_apps])
 function rm(pkgs_or_apps::Vector)
     for pkg_or_app in pkgs_or_apps
