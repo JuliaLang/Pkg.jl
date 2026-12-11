@@ -5197,6 +5197,14 @@ function apply_force_latest_compatible_version!(
         uuid,
         old_compat_spec,
     )
+    if latest_compatible_version === nothing
+        # e.g. an unregistered dependency: there is no latest version to force (#3684)
+        @warn(
+            "Dependency has no registered version compatible with its [compat] entry, so its latest compatible version is not forced",
+            name, uuid, compat = ctx.env.project.compat[name].str,
+        )
+        return nothing
+    end
     earliest_backwards_compatible_version = get_earliest_backwards_compatible_version(latest_compatible_version)
     if allow_earlier_backwards_compatible_versions
         version_for_intersect = only_major_minor_patch(earliest_backwards_compatible_version)
@@ -5219,18 +5227,20 @@ function get_earliest_backwards_compatible_version(ver::Base.VersionNumber)
     return Base.VersionNumber(0, 0, ver.patch)
 end
 
+# Returns `nothing` if no registered version of `uuid` is in `compat_spec`, which is
+# always the case for an unregistered package
 function get_latest_compatible_version(
         ctx::Types.Context,
         uuid::Base.UUID,
         compat_spec::VersionSpec
-    )
+    )::Union{Nothing, VersionNumber}
     all_registered_versions = get_all_registered_versions(ctx, uuid)
     compatible_versions = filter(in(compat_spec), all_registered_versions)
+    isempty(compatible_versions) && return nothing
     # Versions that don't support the Julia version in use can't be installed
     julia_compatible_versions = filter(v -> supports_julia_version(ctx, uuid, v), compatible_versions)
     isempty(julia_compatible_versions) || (compatible_versions = julia_compatible_versions)
-    latest_compatible_version = maximum(compatible_versions)
-    return latest_compatible_version
+    return maximum(compatible_versions)
 end
 
 function supports_julia_version(ctx::Types.Context, uuid::Base.UUID, version::VersionNumber)
