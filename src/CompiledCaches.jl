@@ -92,32 +92,54 @@ function read_cache_header(io::IO, path::String)
     format = read(io, UInt16)
     check(read(io, UInt16) == 0xfeff)
     check(read(io, UInt8) == sizeof(Ptr{Cvoid}))
-    read_cstring(io) # OS
-    read_cstring(io) # arch
-    julia_version = VersionNumber(read_cstring(io))
-    # 12: Julia 1.10 to 1.13, 13: edition, 14: header flags, 15: GC ABI,
-    # 16: second cache flags byte, 17 and 18: no change to the header
-    12 <= format <= 18 || return nothing
-    if format <= 13
-        read_cstring(io) # git branch
-        read_cstring(io) # git commit
-        check(read(io, UInt8) == 0) # the header of a native code image, not of a .ji
-        checksum = read(io, UInt64)
-    else
-        format >= 15 && read_cstring(io) # GC ABI
-        flags = read(io, UInt32)
-        check(flags & 0x01 != 0) # a package image, not a system image
-        read_cstring(io) # git branch
-        read_cstring(io) # git commit
+    if format == 19
+        # jl_ji_header_t in src/staticdata_utils.c
+        skip(io, 1) # reserved
+        header_size = read(io, UInt16)
+        check(header_size == 384)
+        check(read(io, UInt32) & 0x01 != 0) # incremental image
         checksum = UInt64(read(io, UInt32))
+        # OS;arch;Julia version;GC ABI;git commit, padded with NULs
+        compat = read(io, 128)
+        check(length(compat) == 128 && last(compat) == 0)
+        fields = split(String(compat), ';')
+        check(length(fields) == 5)
+        julia_version = VersionNumber(fields[3])
+        seek(io, header_size)
+    elseif 12 <= format <= 18
+        read_cstring(io) # OS
+        read_cstring(io) # arch
+        julia_version = VersionNumber(read_cstring(io))
+        # 12: Julia 1.10 to 1.13, 13: edition, 14: header flags, 15: GC ABI,
+        # 16: second cache flags byte, 17 and 18: no change to the header
+        if format <= 13
+            read_cstring(io) # git branch
+            read_cstring(io) # git commit
+            check(read(io, UInt8) == 0) # the header of a native code image, not of a .ji
+            checksum = read(io, UInt64)
+        else
+            format >= 15 && read_cstring(io) # GC ABI
+            flags = read(io, UInt32)
+            check(flags & 0x01 != 0) # a package image, not a system image
+            read_cstring(io) # git branch
+            read_cstring(io) # git commit
+            checksum = UInt64(read(io, UInt32))
+        end
+        skip(io, 16) # datastartpos, dataendpos
+    else
+        return nothing
     end
-    skip(io, 16) # datastartpos, dataendpos
 
     # The part written by `write_header` in `base/loading.jl`; see `_parse_cache_header`
     skip(io, format >= 16 ? 3 : format >= 13 ? 2 : 1) # cache flags (and edition)
     modules = read_module_list(io, checksum, false)
     check(!isempty(modules))
     totbytes = read(io, Int64)
+    # Format 19 counts the length word itself and no longer stores srctextpos.
+    if format == 19
+        check(totbytes >= 8)
+        totbytes -= 8
+    end
     entry = nothing
     while true
         n = read(io, Int32)
@@ -145,16 +167,23 @@ function read_cache_header(io::IO, path::String)
             entry = name
         end
     end
-    # The preferences became one TOML blob, instead of a list of names and a hash, during
-    # 1.14.0-DEV (and in 1.13), which the version does not tell exactly: take the layout
-    # that accounts for all the bytes.
     check(entry !== nothing)
-    prefs_pos = position(io)
-    blob_first = julia_version >= v"1.13-"
-    check(
-        skip_preferences_at(io, prefs_pos, totbytes, blob_first) ||
-            skip_preferences_at(io, prefs_pos, totbytes, !blob_first)
-    )
+    if format == 19
+        # The source text position is now derived from the payload in jl_ji_header_t.
+        n = read(io, Int32)
+        check(0 <= n == totbytes - 4)
+        skip(io, n)
+    else
+        # The preferences became one TOML blob, instead of a list of names and a hash, during
+        # 1.14.0-DEV (and in 1.13), which the version does not tell exactly: take the layout
+        # that accounts for all the bytes.
+        prefs_pos = position(io)
+        blob_first = julia_version >= v"1.13-"
+        check(
+            skip_preferences_at(io, prefs_pos, totbytes, blob_first) ||
+                skip_preferences_at(io, prefs_pos, totbytes, !blob_first)
+        )
+    end
     required = read_module_list(io, checksum, true)
     return CacheHeader(path, julia_version, modules, required, entry)
 end
