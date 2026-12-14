@@ -90,14 +90,16 @@ mutable struct CommandSpec
     const option_specs::Dict{String, OptionSpec}
     completions::Union{Nothing, Symbol, Function} # Symbol is used as a marker for REPLExt to assign the function of that name
     const description::String
-    const help::Union{Nothing, Markdown.MD}
+    help::Union{Nothing, Markdown.MD}
+    # docstring of the API function, generated from the `:doc` of the declaration
+    api_doc::Union{Nothing, String}
 end
 
 default_parser(xs, options) = unwrap(xs)
 function CommandSpec(dec::CommandDeclaration)
     d = declaration_dict(
         dec, (
-            :name, :short_name, :api, :should_splat, :option_spec, :help,
+            :name, :short_name, :api, :should_splat, :option_spec, :help, :doc,
             :description, :completions, :arg_count, :arg_parser,
         )
     )
@@ -117,7 +119,7 @@ function CommandSpec(dec::CommandDeclaration)
     # TODO assert isapplicable completions dict, string
     return CommandSpec(
         name, short_name, api, should_splat, ArgSpec(arg_count, arg_parser),
-        OptionSpecs(option_spec), completions, description, help
+        OptionSpecs(option_spec), completions, description, help, nothing
     )
 end
 CommandSpec(; kw...) = CommandSpec(collect(Pair{Symbol, Any}, kw))
@@ -492,6 +494,8 @@ end
 include("argument_parsers.jl")
 include("command_declarations.jl")
 const SPECS = CompoundSpecs(compound_declarations)
+include("command_docs.jl")
+render_docs!(SPECS, compound_declarations)
 
 ########
 # HELP #

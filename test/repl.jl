@@ -1780,4 +1780,33 @@ end
     @test d["registry add"].help isa Markdown.MD
 end
 
+@testset "command docs" begin
+    RM = Pkg.REPLMode
+    for (name, spec) in RM.canonical_names()
+        @test spec.help isa Markdown.MD
+        name == "help" && continue
+        # the docstring of the API function is the one generated from the declaration
+        mod, sym = RM.api_binding(spec.api)
+        @test getfield(mod, sym) === spec.api
+        @test Docs.meta(mod)[Docs.Binding(mod, sym)].docs[Union{}].text[1] == spec.api_doc
+        # all options are documented
+        help = string(spec.help)
+        for opt in values(spec.option_specs)
+            @test occursin("--" * opt.name, help)
+        end
+    end
+    specs = RM.SPECS
+    up = specs["package"]["update"]
+    render(text) = RM.render_doc(Any[text], up, specs, true)
+    @test RM.render_doc(Any[:repl => "repl", :api => "api", "both"], up, specs, false) == "repl\nboth"
+    @test RM.render_doc(Any[:repl => "`--lazy`", :api => "`--lazy`", "`--lazy`"], up, specs, true) == "`--lazy`\n`lazy=true`"
+    @test render("`-m`/`--manifest`, `-m` and `--minor`") == "`mode=PKGMODE_MANIFEST`, `mode=PKGMODE_MANIFEST` and `level=UPLEVEL_MINOR`"
+    @test render("`--preserve=direct`, `--preserve`") == "`preserve=PRESERVE_DIRECT`, `preserve`"
+    @test render("`--startup-file=no`, `--lazy=1`") == "`--startup-file=no`, `--lazy=1`" # not options of the command
+    @test render("`pkg> up`, `pkg> ?registry add`") == "[`Pkg.update`](@ref), [`Pkg.Registry.add`](@ref)"
+    @test render("`pkg> status --outdated -m`") == "`Pkg.status(outdated=true, mode=PKGMODE_MANIFEST)`"
+    @test render("`pkg> add Example`") == "`pkg> add Example`"
+    @test_throws ErrorException render("`pkg> nonexistent`")
+end
+
 end # module
