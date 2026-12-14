@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en"><head><meta charset="UTF-8"/><meta name="viewport" content="width=device-width, initial-scale=1.0"/><meta name="referrer" content="no-referrer"/><title>11. REPL Mode Reference · Pkg.jl</title><meta name="title" content="11. REPL Mode Reference · Pkg.jl"/><meta property="og:title" content="11. REPL Mode Reference · Pkg.jl"/><meta property="twitter:title" content="11. REPL Mode Reference · Pkg.jl"/><meta name="description" content="Documentation for Pkg.jl."/><meta property="og:description" content="Documentation for Pkg.jl."/><meta property="twitter:description" content="Documentation for Pkg.jl."/><meta property="og:url" content="https://julialang.github.io/Pkg.jl/v1/repl/"/><meta property="twitter:url" content="https://julialang.github.io/Pkg.jl/v1/repl/"/><link rel="canonical" href="https://julialang.github.io/Pkg.jl/v1/repl/"/><script data-outdated-warner src="../assets/warner.js"></script><link href="https://cdnjs.cloudflare.com/ajax/libs/lato-font/3.0.0/css/lato-font.min.css" rel="stylesheet" type="text/css"/><link href="https://cdnjs.cloudflare.com/ajax/libs/juliamono/0.63.2/juliamono.min.css" rel="stylesheet" type="text/css"/><link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/fontawesome.min.css" rel="stylesheet" type="text/css"/><link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/solid.min.css" rel="stylesheet" type="text/css"/><link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/brands.min.css" rel="stylesheet" type="text/css"/><link href="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.8/katex.min.css" rel="stylesheet" type="text/css"/><script>documenterBaseURL=".."</script><script src="https://cdnjs.cloudflare.com/ajax/libs/require.js/2.3.6/require.min.js" data-main="../assets/documenter.js"></script><script src="../search_index.js"></script><script src="../siteinfo.js"></script><script src="../../versions.js"></script><link class="docs-theme-link" rel="stylesheet" type="text/css" href="../assets/themes/catppuccin-mocha.css" data-theme-name="catppuccin-mocha"/><link class="docs-theme-link" rel="stylesheet" type="text/css" href="../assets/themes/catppuccin-macchiato.css" data-theme-name="catppuccin-macchiato"/><link class="docs-theme-link" rel="stylesheet" type="text/css" href="../assets/themes/catppuccin-frappe.css" data-theme-name="catppuccin-frappe"/><link class="docs-theme-link" rel="stylesheet" type="text/css" href="../assets/themes/catppuccin-latte.css" data-theme-name="catppuccin-latte"/><link class="docs-theme-link" rel="stylesheet" type="text/css" href="../assets/themes/documenter-dark.css" data-theme-name="documenter-dark" data-theme-primary-dark/><link class="docs-theme-link" rel="stylesheet" type="text/css" href="../assets/themes/documenter-light.css" data-theme-name="documenter-light" data-theme-primary/><script src="../assets/themeswap.js"></script><link href="../assets/custom.css" rel="stylesheet" type="text/css"/><link href="../assets/favicon.ico" rel="icon" type="image/x-icon"/></head><body><div id="documenter"><nav class="docs-sidebar"><a class="docs-logo" href="../"><img src="../assets/logo.png" alt="Pkg.jl logo"/></a><div class="docs-package-name"><span class="docs-autofit"><a href="../">Pkg.jl</a></span></div><button class="docs-search-query input is-rounded is-small is-clickable my-2 mx-auto py-1 px-2" id="documenter-search-query">Search docs (Ctrl + /)</button><ul class="docs-menu"><li><a class="tocitem" href="../"><strong>1.</strong> Introduction</a></li><li><a class="tocitem" href="../getting-started/"><strong>2.</strong> Getting Started</a></li><li><a class="tocitem" href="../managing-packages/"><strong>3.</strong> Managing Packages</a></li><li><a class="tocitem" href="../environments/"><strong>4.</strong> Working with Environments</a></li><li><a class="tocitem" href="../creating-packages/"><strong>5.</strong> Creating Packages</a></li><li><a class="tocitem" href="../apps/"><strong>6.</strong> Apps</a></li><li><a class="tocitem" href="../compatibility/"><strong>7.</strong> Compatibility</a></li><li><a class="tocitem" href="../registries/"><strong>8.</strong> Registries</a></li><li><a class="tocitem" href="../artifacts/"><strong>9.</strong> Artifacts</a></li><li><a class="tocitem" href="../glossary/"><strong>10.</strong> Glossary</a></li><li><a class="tocitem" href="../toml-files/"><strong>11.</strong> <code>Project.toml</code> and <code>Manifest.toml</code></a></li><li class="is-active"><a class="tocitem" href><strong>11.</strong> REPL Mode Reference</a><ul class="internal"><li><a class="tocitem" href="#package-commands"><span><code>package</code> commands</span></a></li><li><a class="tocitem" href="#registry-commands"><span><code>registry</code> commands</span></a></li><li><a class="tocitem" href="#Other-commands"><span>Other commands</span></a></li></ul></li><li><a class="tocitem" href="../api/"><strong>13.</strong> API Reference</a></li><li><a class="tocitem" href="../protocol/"><strong>14.</strong> Package and Storage Server Protocol Reference</a></li><li><a class="tocitem" href="../depots/"><strong>15.</strong> Depots</a></li></ul><div class="docs-version-selector field has-addons"><div class="control"><span class="docs-label button is-static is-size-7">Version</span></div><div class="docs-selector control is-expanded"><div class="select is-fullwidth is-size-7"><select id="documenter-version-selector"></select></div></div></div></nav><div class="docs-main"><header class="docs-navbar"><a class="docs-sidebar-button docs-navbar-link fa-solid fa-bars is-hidden-desktop" id="documenter-sidebar-button" href="#"></a><nav class="breadcrumb"><ul class="is-hidden-mobile"><li class="is-active"><a href><strong>11.</strong> REPL Mode Reference</a></li></ul><ul class="is-hidden-tablet"><li class="is-active"><a href><strong>11.</strong> REPL Mode Reference</a></li></ul></nav><div class="docs-right"><a class="docs-navbar-link" href="https://github.com/JuliaLang/Pkg.jl" title="View the repository on GitHub"><span class="docs-icon fa-brands"></span><span class="docs-label is-hidden-touch">GitHub</span></a><a class="docs-navbar-link" href="https://github.com/JuliaLang/Pkg.jl/blob/master/src/REPLMode/command_declarations.jl" title="Edit source on GitHub"><span class="docs-icon fa-solid"></span></a><a class="docs-settings-button docs-navbar-link fa-solid fa-gear" id="documenter-settings-button" href="#" title="Settings"></a><a class="docs-article-toggle-button fa-solid fa-chevron-up" id="documenter-article-toggle-button" href="javascript:;" title="Collapse all docstrings"></a></div></header><article class="content" id="documenter-page"><h1 id="REPL-Mode-Reference"><a class="docs-heading-anchor" href="#REPL-Mode-Reference"><strong>11.</strong> REPL Mode Reference</a><a id="REPL-Mode-Reference-1"></a><a class="docs-heading-anchor-permalink" href="#REPL-Mode-Reference" title="Permalink"></a></h1><p>This section describes available commands in the Pkg REPL.
+<html lang="en"><head><meta charset="UTF-8"/><meta name="viewport" content="width=device-width, initial-scale=1.0"/><meta name="referrer" content="no-referrer"/><title>11. REPL Mode Reference · Pkg.jl</title><meta name="title" content="11. REPL Mode Reference · Pkg.jl"/><meta property="og:title" content="11. REPL Mode Reference · Pkg.jl"/><meta property="twitter:title" content="11. REPL Mode Reference · Pkg.jl"/><meta name="description" content="Documentation for Pkg.jl."/><meta property="og:description" content="Documentation for Pkg.jl."/><meta property="twitter:description" content="Documentation for Pkg.jl."/><meta property="og:url" content="https://julialang.github.io/Pkg.jl/v1/repl/"/><meta property="twitter:url" content="https://julialang.github.io/Pkg.jl/v1/repl/"/><link rel="canonical" href="https://julialang.github.io/Pkg.jl/v1/repl/"/><script data-outdated-warner src="../assets/warner.js"></script><link href="https://cdnjs.cloudflare.com/ajax/libs/lato-font/3.0.0/css/lato-font.min.css" rel="stylesheet" type="text/css"/><link href="https://cdnjs.cloudflare.com/ajax/libs/juliamono/0.63.2/juliamono.min.css" rel="stylesheet" type="text/css"/><link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/fontawesome.min.css" rel="stylesheet" type="text/css"/><link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/solid.min.css" rel="stylesheet" type="text/css"/><link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/brands.min.css" rel="stylesheet" type="text/css"/><link href="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.8/katex.min.css" rel="stylesheet" type="text/css"/><script>documenterBaseURL=".."</script><script src="https://cdnjs.cloudflare.com/ajax/libs/require.js/2.3.6/require.min.js" data-main="../assets/documenter.js"></script><script src="../search_index.js"></script><script src="../siteinfo.js"></script><script src="../../versions.js"></script><link class="docs-theme-link" rel="stylesheet" type="text/css" href="../assets/themes/catppuccin-mocha.css" data-theme-name="catppuccin-mocha"/><link class="docs-theme-link" rel="stylesheet" type="text/css" href="../assets/themes/catppuccin-macchiato.css" data-theme-name="catppuccin-macchiato"/><link class="docs-theme-link" rel="stylesheet" type="text/css" href="../assets/themes/catppuccin-frappe.css" data-theme-name="catppuccin-frappe"/><link class="docs-theme-link" rel="stylesheet" type="text/css" href="../assets/themes/catppuccin-latte.css" data-theme-name="catppuccin-latte"/><link class="docs-theme-link" rel="stylesheet" type="text/css" href="../assets/themes/documenter-dark.css" data-theme-name="documenter-dark" data-theme-primary-dark/><link class="docs-theme-link" rel="stylesheet" type="text/css" href="../assets/themes/documenter-light.css" data-theme-name="documenter-light" data-theme-primary/><script src="../assets/themeswap.js"></script><link href="../assets/custom.css" rel="stylesheet" type="text/css"/><link href="../assets/favicon.ico" rel="icon" type="image/x-icon"/></head><body><div id="documenter"><nav class="docs-sidebar"><a class="docs-logo" href="../"><img src="../assets/logo.png" alt="Pkg.jl logo"/></a><div class="docs-package-name"><span class="docs-autofit"><a href="../">Pkg.jl</a></span></div><button class="docs-search-query input is-rounded is-small is-clickable my-2 mx-auto py-1 px-2" id="documenter-search-query">Search docs (Ctrl + /)</button><ul class="docs-menu"><li><a class="tocitem" href="../"><strong>1.</strong> Introduction</a></li><li><a class="tocitem" href="../getting-started/"><strong>2.</strong> Getting Started</a></li><li><a class="tocitem" href="../managing-packages/"><strong>3.</strong> Managing Packages</a></li><li><a class="tocitem" href="../environments/"><strong>4.</strong> Working with Environments</a></li><li><a class="tocitem" href="../creating-packages/"><strong>5.</strong> Creating Packages</a></li><li><a class="tocitem" href="../apps/"><strong>6.</strong> Apps</a></li><li><a class="tocitem" href="../compatibility/"><strong>7.</strong> Compatibility</a></li><li><a class="tocitem" href="../registries/"><strong>8.</strong> Registries</a></li><li><a class="tocitem" href="../artifacts/"><strong>9.</strong> Artifacts</a></li><li><a class="tocitem" href="../glossary/"><strong>10.</strong> Glossary</a></li><li><a class="tocitem" href="../toml-files/"><strong>11.</strong> <code>Project.toml</code> and <code>Manifest.toml</code></a></li><li class="is-active"><a class="tocitem" href><strong>11.</strong> REPL Mode Reference</a><ul class="internal"><li><a class="tocitem" href="#package-commands"><span><code>package</code> commands</span></a></li><li><a class="tocitem" href="#registry-commands"><span><code>registry</code> commands</span></a></li><li><a class="tocitem" href="#app-commands"><span><code>app</code> commands</span></a></li><li><a class="tocitem" href="#Other-commands"><span>Other commands</span></a></li></ul></li><li><a class="tocitem" href="../api/"><strong>13.</strong> API Reference</a></li><li><a class="tocitem" href="../protocol/"><strong>14.</strong> Package and Storage Server Protocol Reference</a></li><li><a class="tocitem" href="../depots/"><strong>15.</strong> Depots</a></li></ul><div class="docs-version-selector field has-addons"><div class="control"><span class="docs-label button is-static is-size-7">Version</span></div><div class="docs-selector control is-expanded"><div class="select is-fullwidth is-size-7"><select id="documenter-version-selector"></select></div></div></div></nav><div class="docs-main"><header class="docs-navbar"><a class="docs-sidebar-button docs-navbar-link fa-solid fa-bars is-hidden-desktop" id="documenter-sidebar-button" href="#"></a><nav class="breadcrumb"><ul class="is-hidden-mobile"><li class="is-active"><a href><strong>11.</strong> REPL Mode Reference</a></li></ul><ul class="is-hidden-tablet"><li class="is-active"><a href><strong>11.</strong> REPL Mode Reference</a></li></ul></nav><div class="docs-right"><a class="docs-navbar-link" href="https://github.com/JuliaLang/Pkg.jl" title="View the repository on GitHub"><span class="docs-icon fa-brands"></span><span class="docs-label is-hidden-touch">GitHub</span></a><a class="docs-navbar-link" href="https://github.com/JuliaLang/Pkg.jl/blob/master/src/REPLMode/command_declarations.jl" title="Edit source on GitHub"><span class="docs-icon fa-solid"></span></a><a class="docs-settings-button docs-navbar-link fa-solid fa-gear" id="documenter-settings-button" href="#" title="Settings"></a><a class="docs-article-toggle-button fa-solid fa-chevron-up" id="documenter-article-toggle-button" href="javascript:;" title="Collapse all docstrings"></a></div></header><article class="content" id="documenter-page"><h1 id="REPL-Mode-Reference"><a class="docs-heading-anchor" href="#REPL-Mode-Reference"><strong>11.</strong> REPL Mode Reference</a><a id="REPL-Mode-Reference-1"></a><a class="docs-heading-anchor-permalink" href="#REPL-Mode-Reference" title="Permalink"></a></h1><p>This section describes available commands in the Pkg REPL.
 The Pkg REPL mode is mostly meant for interactive use,
 and for non-interactive use it is recommended to use the
 functional API, see <a href="../api/#API-Reference">API Reference</a>.</p><h2 id="package-commands"><a class="docs-heading-anchor" href="#package-commands"><code>package</code> commands</a><a id="package-commands-1"></a><a class="docs-heading-anchor-permalink" href="#package-commands" title="Permalink"></a></h2><article class="docstring">
@@ -11,32 +11,37 @@ functional API, see <a href="../api/#API-Reference">API Reference</a>.</p><h2 id
         <span class="docstring-category">REPL command</span>
     </header>
     <section><pre><code class="nohighlight hljs">add [--preserve=&lt;opt&gt;] [-w|--weak] [-e|--extra] [--lazy] pkg[=uuid] [@version] [#rev] ...
-add [--preserve=&lt;opt&gt;] [-w|--weak] [-e|--extra] [--lazy] --from env ...</code></pre><p>Add package <code>pkg</code> to the current project file. If <code>pkg</code> could refer to
-multiple different packages, specifying <code>uuid</code> allows you to disambiguate.
-<code>@version</code> optionally allows specifying which versions of packages to add. Version specifications
-are of the form <code>@1</code>, <code>@1.2</code> or <code>@1.2.3</code>, allowing any version with a prefix
-that matches, or ranges thereof, such as <code>@1.2-3.4.5</code>. A git revision can be
-specified by <code>#branch</code> or <code>#commit</code>.</p><p>If the active environment is a package (the Project has both <code>name</code> and <code>uuid</code> fields) compat entries will be
-added automatically with a lower bound of the added version.</p><p>If a local path is used as an argument to <code>add</code>, the path needs to be a git repository.
-The project will then track that git repository just like it would track a remote repository online.
-If the package is not located at the top of the git repository, a subdirectory can be specified with
-<code>path:subdir/path</code>.</p><p>With <code>--from</code>, each argument names another environment instead of a package: a shared environment
-as <code>@name</code> (e.g. <code>@v1.13</code>), a path to a <code>Project.toml</code>, or a directory containing one. The direct
-dependencies of those environments are added, resolved afresh for the active environment. Packages
-tracked by a git repository in the source environment keep tracking it; packages tracked by path
-(<code>develop</code>) are skipped with a warning. This makes it easy to populate a new default environment
-from the previous Julia version&#39;s one.</p><p><code>Pkg</code> resolves the set of packages in your environment using a tiered approach.
-The <code>--preserve</code> command line option allows you to key into a specific tier in the resolve algorithm.
-The following table describes the command line arguments to <code>--preserve</code> (in order of strictness).</p><table><tr><th style="text-align: left">Argument</th><th style="text-align: left">Description</th></tr><tr><td style="text-align: left"><code>installed</code></td><td style="text-align: left">Like <code>all</code> except also only add versions that are already installed</td></tr><tr><td style="text-align: left"><code>all</code></td><td style="text-align: left">Preserve the state of all existing dependencies (including recursive dependencies)</td></tr><tr><td style="text-align: left"><code>direct</code></td><td style="text-align: left">Preserve the state of all existing direct dependencies</td></tr><tr><td style="text-align: left"><code>semver</code></td><td style="text-align: left">Preserve semver-compatible versions of direct dependencies</td></tr><tr><td style="text-align: left"><code>none</code></td><td style="text-align: left">Do not attempt to preserve any version information</td></tr><tr><td style="text-align: left"><code>tiered_installed</code></td><td style="text-align: left">Like <code>tiered</code> except first try to add only installed versions</td></tr><tr><td style="text-align: left"><strong><code>tiered</code></strong></td><td style="text-align: left">Use the tier that will preserve the most version information while</td></tr><tr><td style="text-align: left"></td><td style="text-align: left">allowing version resolution to succeed (this is the default)</td></tr></table><p>Note: To make the default strategy <code>tiered_installed</code> set the env var <code>JULIA_PKG_PRESERVE_TIERED_INSTALLED</code> to
-true.</p><p>After the installation of new packages the project will be precompiled. For more information see <code>pkg&gt; ?precompile</code>.</p><p>With <code>--lazy</code>, the project and manifest are updated but nothing new is installed (see <code>?Pkg.add</code> for
-the exceptions). The manifest is the same as without <code>--lazy</code>. Package sources may still be downloaded
-to read their project files, but are not kept. Run <code>pkg&gt; instantiate</code> to finish installing.</p><p>With the <code>installed</code> strategy the newly added packages will likely already be precompiled, but if not this may be
-because either the combination of package versions resolved in this environment has not been resolved and
-precompiled before, or the precompile cache has been deleted by the LRU cache storage
-(see <code>JULIA_MAX_NUM_PRECOMPILE_FILES</code>).</p><p><strong>Examples</strong></p><pre><code class="nohighlight hljs">pkg&gt; add Example
+add [--preserve=&lt;opt&gt;] [-w|--weak] [-e|--extra] [--lazy] --from env ...</code></pre><p>Add packages to the active project. They can then be loaded with <code>import</code> and <code>using</code> in the Julia
+REPL and, if the project is a package, in that package.</p><p>If the project is a package (it has both a <code>name</code> and a <code>uuid</code>), compat entries with the added
+version as lower bound are added automatically.</p><p>With <code>-w</code>/<code>--weak</code> the packages are added as weak dependencies (the <code>[weakdeps]</code> section) and with
+<code>-e</code>/<code>--extra</code> as extras (the <code>[extras]</code> section).</p><p>If <code>pkg</code> could refer to multiple packages, <code>uuid</code> tells them apart. <code>@version</code> restricts the versions
+to add and is of the form <code>@1</code>, <code>@1.2</code> or <code>@1.2.3</code>, allowing any version with a matching prefix, or a
+range such as <code>@1.2-3.4.5</code>. A git revision to track is given by <code>#branch</code> or <code>#commit</code>.</p><p><code>pkg</code> can also be the URL or the local path of a git repository, which the project then tracks. If the
+package is not at the top of the repository, the subdirectory is given as <code>path:subdir/path</code>.</p><h2>Adding the dependencies of another environment</h2><p>With <code>--from</code>, each argument names another environment instead of a package.</p><p>An environment is given as <code>@name</code> for a shared environment (e.g. <code>@v1.13</code>), as the path to a
+<code>Project.toml</code>, or as a directory containing one. The direct dependencies of the environments are
+added and resolved afresh for the active environment, which makes it easy to populate a new default
+environment from the one of the previous Julia version. Packages that track a git repository in the
+source environment keep tracking it. Packages that track a path (see <code>pkg&gt; develop</code>) are
+skipped with a warning.</p><h2>Loaded versions</h2><p>In the Pkg REPL mode, the versions of packages (and their dependencies) that are already loaded in the
+Julia session are preferred, since code using them is already running. Use <code>pkg&gt; update</code> afterwards to
+get the latest compatible versions. When <code>Pkg.add</code> is called from code the default is the opposite:
+versions are resolved independently of what is loaded, which is more reproducible.</p><h2>Lazy</h2><p>With <code>--lazy</code>, dependencies are resolved and the project and manifest are updated, but nothing new
+is installed: the result is the same as copying in the project and manifest from elsewhere. The
+manifest is the same as without <code>--lazy</code>. The manifest records information (such as extensions) from
+the project file of each package. For a package version that is already in the manifest that
+information is reused. For other versions the source of the package is downloaded to a temporary
+directory to read the project file, and then discarded. Packages from a git repository are the
+exception: they are checked out into the depot, so they and their dependencies are installed fully.
+Use <code>pkg&gt; instantiate</code> to finish installing. The same option is accepted by <code>pkg&gt; update</code> and <code>pkg&gt; resolve</code>.</p><h2>Resolution tiers</h2><p>The versions of the packages in the environment are resolved using a tiered algorithm, where
+<code>--preserve</code> selects a specific tier. The tiers are, in order of strictness:</p><table><tr><th style="text-align: left">Tier</th><th style="text-align: left">Description</th></tr><tr><td style="text-align: left"><code>--preserve=installed</code></td><td style="text-align: left">Like <code>--preserve=all</code> and only add versions that are already installed</td></tr><tr><td style="text-align: left"><code>--preserve=all</code></td><td style="text-align: left">Preserve the state of all existing dependencies (including recursive dependencies)</td></tr><tr><td style="text-align: left"><code>--preserve=direct</code></td><td style="text-align: left">Preserve the state of all existing direct dependencies</td></tr><tr><td style="text-align: left"><code>--preserve=semver</code></td><td style="text-align: left">Preserve semver-compatible versions of direct dependencies</td></tr><tr><td style="text-align: left"><code>--preserve=none</code></td><td style="text-align: left">Do not attempt to preserve any version information</td></tr><tr><td style="text-align: left"><code>--preserve=tiered_installed</code></td><td style="text-align: left">Like <code>--preserve=tiered</code> except that <code>--preserve=installed</code> is tried first</td></tr><tr><td style="text-align: left"><code>--preserve=tiered</code></td><td style="text-align: left">Use the strictest tier from <code>--preserve=all</code> to <code>--preserve=none</code> that resolves (this is the default)</td></tr></table><p>To make <code>--preserve=tiered_installed</code> the default, set the environment variable
+<code>JULIA_PKG_PRESERVE_TIERED_INSTALLED</code> to <code>true</code>.</p><p>After the installation of new packages the project is precompiled, see <code>pkg&gt; ?precompile</code>.
+With <code>--preserve=installed</code> the added packages are likely to already be precompiled. If not, either this
+combination of package versions has not been precompiled before, or the precompile cache has been
+deleted by the LRU cache storage (see <code>JULIA_MAX_NUM_PRECOMPILE_FILES</code>).</p><div class="admonition is-compat" id="Julia-1.9-9585c6b95e033bdd"><header class="admonition-header">Julia 1.9<a class="admonition-anchor" href="#Julia-1.9-9585c6b95e033bdd" title="Permalink"></a></header><div class="admonition-body"><p><code>--preserve=installed</code> and <code>--preserve=tiered_installed</code> require at least Julia 1.9.</p></div></div><div class="admonition is-compat" id="Julia-1.11-19b09b9ad35ddf24"><header class="admonition-header">Julia 1.11<a class="admonition-anchor" href="#Julia-1.11-19b09b9ad35ddf24" title="Permalink"></a></header><div class="admonition-body"><p><code>-w</code>/<code>--weak</code> and <code>-e</code>/<code>--extra</code> require at least Julia 1.11.</p></div></div><div class="admonition is-compat" id="Julia-1.14-39a078e07c0c2a84"><header class="admonition-header">Julia 1.14<a class="admonition-anchor" href="#Julia-1.14-39a078e07c0c2a84" title="Permalink"></a></header><div class="admonition-body"><p><code>--lazy</code> and adding from another environment require at least Julia 1.14.</p></div></div><p><strong>Examples</strong></p><pre><code class="nohighlight hljs">pkg&gt; add Example
 pkg&gt; add --preserve=all Example
 pkg&gt; add --weak Example
 pkg&gt; add --extra Example
+pkg&gt; add --lazy Example
 pkg&gt; add Example@0.5
 pkg&gt; add Example#master
 pkg&gt; add Example#c37b675
@@ -55,10 +60,11 @@ pkg&gt; add --from ~/myproject/Project.toml</code></pre>    </section>
         —
         <span class="docstring-category">REPL command</span>
     </header>
-    <section><pre><code class="nohighlight hljs">build [-v|--verbose] [pkg[=uuid] ...]</code></pre><p>Run the build script in <code>deps/build.jl</code> for <code>pkg</code> and all of its dependencies in depth-first recursive order.
-If no packages are given, run the build scripts for all packages in the manifest.
-The <code>-v</code>/<code>--verbose</code> option redirects build output to <code>stdout</code>/<code>stderr</code> instead of the <code>build.log</code> file.
-The <code>startup.jl</code> file is disabled during building unless julia is started with <code>--startup-file=yes</code>.</p>    </section>
+    <section><pre><code class="nohighlight hljs">build [-v|--verbose] [pkg[=uuid] ...]</code></pre><p>Run the build script <code>deps/build.jl</code> of the given packages and of all their dependencies, in
+depth-first recursive order. If no packages are given, the active project is built if it is a package,
+and otherwise all the packages in the manifest. Packages are also built automatically when they are
+installed for the first time.</p><p>With <code>-v</code>/<code>--verbose</code>, the output of the build is printed instead of written to the <code>build.log</code> file.</p><p>The build scripts run in a new julia process with optimizations turned off (<code>-O0</code>), and with
+<code>--startup-file=no</code> unless julia is started with <code>--startup-file=yes</code>.</p>    </section>
 </article><article class="docstring">
     <header>
         <a class="docstring-binding" id="repl-compat" href="#repl-compat">
@@ -67,17 +73,14 @@ The <code>startup.jl</code> file is disabled during building unless julia is sta
         —
         <span class="docstring-category">REPL command</span>
     </header>
-    <section><pre><code class="nohighlight hljs">compat [pkg] [compat_string]
-compat
-compat --current
-compat &lt;pkg&gt; --current</code></pre><p>Edit project [compat] entries directly, or via an interactive menu by not specifying any arguments.
-Use –current flag to automatically populate missing compat entries with currently resolved versions.
-When used alone, applies to all packages missing compat entries.
-When combined with a package name, applies only to that package.
-When directly editing use tab to complete the package name and any existing compat entry.
-Specifying a package with a blank compat entry will remove the entry.
-After changing compat entries a <code>resolve</code> will be attempted to check whether the current
-environment is compliant with the new compat rules.</p>    </section>
+    <section><pre><code class="nohighlight hljs">compat
+compat pkg [compat_string]
+compat [pkg] --current</code></pre><p>Edit the <code>[compat]</code> entries of the active project.</p><p>With no arguments, the entries are edited in an interactive menu. Given a package and a compat
+string, the entry of that package is set, and given only a package its entry is removed.
+After a change the environment is resolved, as by <code>pkg&gt; resolve</code>, to check that it is compatible
+with the new entries.</p><p>With <code>--current</code>, all packages without a compat entry (and <code>julia</code>) get an entry with their current
+version. If a package is given, the entry of only that package is set to its current version, replacing
+an existing one.</p><p>When giving a package, use tab to complete its name and any existing compat entry.</p>    </section>
 </article><article class="docstring">
     <header>
         <a class="docstring-binding" id="repl-develop" href="#repl-develop">
@@ -87,12 +90,11 @@ environment is compliant with the new compat rules.</p>    </section>
         <span class="docstring-category">REPL command</span>
     </header>
     <section><pre><code class="nohighlight hljs">[dev|develop] [--preserve=&lt;opt&gt;] [--shared|--local] pkg[=uuid] ...
-[dev|develop] [--preserve=&lt;opt&gt;] path</code></pre><p>Make a package available for development. If <code>pkg</code> is an existing local path, that path will be recorded in
-the manifest and used. Otherwise, a full git clone of <code>pkg</code> is made. The location of the clone is
-controlled by the <code>--shared</code> (default) and <code>--local</code> arguments. The <code>--shared</code> location defaults to
-<code>~/.julia/dev</code>, but can be controlled with the <code>JULIA_PKG_DEVDIR</code> environment variable.</p><p>When <code>--local</code> is given, the clone is placed in a <code>dev</code> folder in the current project. This
-is not supported for paths, only registered packages.</p><p>This operation is undone by <code>free</code>.</p><p>The preserve strategies offered by <code>add</code> are also available via the <code>preserve</code> argument.
-See <code>add</code> for more information.</p><p><strong>Examples</strong></p><pre><code class="language-jl hljs">pkg&gt; develop Example
+[dev|develop] [--preserve=&lt;opt&gt;] path</code></pre><p>Make packages available for development by tracking them by path.</p><p>If a package is given as an existing local path, that path is tracked. If it is given by name or by
+URL, a full git clone of it is made and tracked, or an existing clone is used if there already is
+one. With <code>--shared</code> (the default) the clone is in the directory given by the environment variable
+<code>JULIA_PKG_DEVDIR</code>, which defaults to the <code>dev</code> directory of the first depot (usually
+<code>~/.julia/dev</code>). With <code>--local</code> it is in a <code>dev</code> directory in the active project.</p><p>Developing a package is undone by <code>pkg&gt; free</code>.</p><p>The <code>--preserve</code> tiers of <code>pkg&gt; add</code> are also available here.</p><p><strong>Examples</strong></p><pre><code class="nohighlight hljs">pkg&gt; develop Example
 pkg&gt; develop https://github.com/JuliaLang/Example.jl
 pkg&gt; develop ~/mypackages/Example
 pkg&gt; develop --local Example</code></pre>    </section>
@@ -104,10 +106,12 @@ pkg&gt; develop --local Example</code></pre>    </section>
         —
         <span class="docstring-category">REPL command</span>
     </header>
-    <section><pre><code class="nohighlight hljs">free [--workspace] pkg[=uuid] ...
-free [--workspace] [--all]</code></pre><p>Free pinned packages, which allows it to be upgraded or downgraded again. If the package is checked out (see <code>help develop</code>) then this command
-makes the package no longer being checked out. Specifying <code>--all</code> will free all dependencies (direct and indirect).
-The <code>--workspace</code> option includes packages from all projects in the workspace when used with <code>--all</code>.</p>    </section>
+    <section><pre><code class="nohighlight hljs">free pkg[=uuid] ...
+free [--workspace] --all</code></pre><p>Free packages. If a package is pinned, the pin is removed so that it can be upgraded and downgraded
+again. Otherwise, if it tracks a path or a repository (see <code>pkg&gt; develop</code> and <code>pkg&gt; add</code>), it goes
+back to tracking registered versions, which requires it to be registered.</p><p>With <code>--all</code>, all packages in the manifest are freed, including indirect dependencies. In a
+workspace the manifest is shared by all the projects, so <code>--workspace</code> makes no difference.</p><p><strong>Examples</strong></p><pre><code class="nohighlight hljs">pkg&gt; free Example
+pkg&gt; free --all</code></pre>    </section>
 </article><article class="docstring">
     <header>
         <a class="docstring-binding" id="repl-generate" href="#repl-generate">
@@ -125,10 +129,12 @@ The <code>--workspace</code> option includes packages from all projects in the w
         —
         <span class="docstring-category">REPL command</span>
     </header>
-    <section><pre><code class="nohighlight hljs">pin [--workspace] pkg[=uuid] ...
-pin [--workspace] [--all]</code></pre><p>Pin packages to given versions, or the current version if no version is specified. A pinned package has its version fixed and will not be upgraded or downgraded.
-A pinned package has the symbol <code>⚲</code> next to its version in the status list. Specifying <code>--all</code> will pin all dependencies (direct and indirect).
-The <code>--workspace</code> option includes packages from all projects in the workspace when used with <code>--all</code>.</p><p><strong>Examples</strong></p><pre><code class="nohighlight hljs">pkg&gt; pin Example
+    <section><pre><code class="nohighlight hljs">pin pkg[=uuid][@version] ...
+pin [--workspace] --all</code></pre><p>Pin packages to the given version, or to their current version if no version is given. A pinned
+package keeps its version: it is not upgraded or downgraded by other commands. A package that tracks
+a path or a repository keeps tracking it but is not updated from there. Use <code>pkg&gt; free</code> to remove
+the pin. Pinned packages are marked with <code>⚲</code> in the status output.</p><p>With <code>--all</code>, all packages in the manifest are pinned, including indirect dependencies. In a
+workspace the manifest is shared by all the projects, so <code>--workspace</code> makes no difference.</p><p><strong>Examples</strong></p><pre><code class="nohighlight hljs">pkg&gt; pin Example
 pkg&gt; pin Example@0.5.0
 pkg&gt; pin Example=7876af07-990d-54b4-ab0e-23690620f79a@0.5.0
 pkg&gt; pin --all</code></pre>    </section>
@@ -141,19 +147,12 @@ pkg&gt; pin --all</code></pre>    </section>
         <span class="docstring-category">REPL command</span>
     </header>
     <section><pre><code class="nohighlight hljs">[rm|remove] [-p|--project] pkg[=uuid] ...
-[rm|remove] [-p|--project] [--all]</code></pre><p>Remove package <code>pkg</code> from the project file. Since the name <code>pkg</code> can only
-refer to one package in a project this is unambiguous, but you can specify
-a <code>uuid</code> anyway, and the command is ignored, with a warning, if package name
-and UUID do not match. When a package is removed from the project file, it
-may still remain in the manifest if it is required by some other package in
-the project. Project mode operation is the default, so passing <code>-p</code> or
-<code>--project</code> is optional unless it is preceded by the <code>-m</code> or <code>--manifest</code>
-options at some earlier point. All packages can be removed by passing <code>--all</code>.</p><pre><code class="nohighlight hljs">[rm|remove] [-m|--manifest] pkg[=uuid] ...
-[rm|remove] [-m|--manifest] [--all]</code></pre><p>Remove package <code>pkg</code> from the manifest file. If the name <code>pkg</code> refers to
-multiple packages in the manifest, <code>uuid</code> disambiguates it. Removing a package
-from the manifest forces the removal of all packages that depend on it, as well
-as any no-longer-necessary manifest packages due to project package removals.
-All packages can be removed by passing <code>--all</code>.</p>    </section>
+[rm|remove] -m|--manifest pkg[=uuid] ...
+[rm|remove] [-p|--project|-m|--manifest] --all</code></pre><p>Remove packages from the project (<code>-p</code>/<code>--project</code>, the default). A removed package stays in the
+manifest if some other package in the project depends on it, and packages that are no longer needed
+by the project are removed from the manifest.</p><p>With <code>-m</code>/<code>--manifest</code>, the packages are removed from the manifest together with all the packages
+that depend on them, directly or indirectly, including those in the project.</p><p>With <code>--all</code>, all packages are removed.</p><p>A name can only refer to one package in a project, but in the manifest a <code>uuid</code> may be needed to tell
+packages with the same name apart.</p>    </section>
 </article><article class="docstring">
     <header>
         <a class="docstring-binding" id="repl-test" href="#repl-test">
@@ -162,11 +161,21 @@ All packages can be removed by passing <code>--all</code>.</p>    </section>
         —
         <span class="docstring-category">REPL command</span>
     </header>
-    <section><pre><code class="nohighlight hljs">test [--coverage] [pkg[=uuid]] ...</code></pre><p>Run the tests for package <code>pkg</code>, or for the current project (which thus needs to be
-a package) if <code>pkg</code> is omitted.  This is done by running the file <code>test/runtests.jl</code>
-in the package directory. The option <code>--coverage</code> can be used to run the tests with
-coverage enabled. The <code>startup.jl</code> file is disabled during testing unless
-julia is started with <code>--startup-file=yes</code>.</p>    </section>
+    <section><pre><code class="nohighlight hljs">test [--coverage] [pkg[=uuid]] ...</code></pre><p>Run the <code>test/runtests.jl</code> file of each of the given packages. If no packages are given, the active
+project is tested, which then needs to be a package. With <code>--coverage</code>, coverage statistics are
+generated for the tested package.</p><p>The tests are run in a temporary environment that also includes the test-specific dependencies
+of the package. These are declared either in a <code>test/Project.toml</code> file or in the <code>[extras]</code>
+section together with a <code>test</code> target in the project file of the package:</p><pre><code class="language-toml hljs">[extras]
+Test = &quot;8dfed614-e22c-5e08-85e1-65c5234f0b40&quot;
+
+[targets]
+test = [&quot;Test&quot;]</code></pre><p>The versions of the dependencies in the active project are used in the test environment, unless
+they are incompatible with the test-specific dependencies, in which case a feasible set of versions
+is resolved.</p><p>The tests are executed in a new process with the same <code>check-bounds</code>, <code>inline</code>, <code>track-allocation</code> and
+<code>color</code> settings as the current Julia session, with <code>--depwarn=yes</code> (unless the session uses
+<code>--depwarn=error</code>), <code>--warn-overwrite=yes</code>, and with <code>--startup-file=no</code> unless julia is started with
+<code>--startup-file=yes</code>. Inlining can be disabled, for better coverage accuracy, by starting julia with
+<code>--inline=no</code>.</p>    </section>
 </article><article class="docstring">
     <header>
         <a class="docstring-binding" id="repl-update" href="#repl-update">
@@ -181,19 +190,28 @@ julia is started with <code>--startup-file=yes</code>.</p>    </section>
 opts: --major | --minor | --patch | --fixed
       --preserve=&lt;all/direct/none&gt;
       --lazy</code></pre><p>Update the given packages, or all packages if none are given, to newer versions compatible
-with the project. The bound level option is the largest version bump allowed (default <code>--major</code>):
-<code>--minor</code> keeps the current major version, <code>--patch</code> the current minor version, and with
-<code>--fixed</code> packages are not upgraded at all.
-When no packages are given, in <code>--project</code> mode (the default) the bound level only applies to
-the project&#39;s direct dependencies, while in <code>--manifest</code> mode it applies to every package in the manifest.
-Given packages can be any package in the manifest. By default only they are updated
-(<code>--preserve=all</code>); <code>--preserve=direct</code> also allows their dependencies that are not direct
-dependencies of the project to update, and <code>--preserve=none</code> allows all their dependencies to update.
-The <code>--workspace</code> option includes packages from all projects in the workspace
-when no packages are specified.
-With <code>--lazy</code>, the project and manifest are updated but nothing new is installed, and
-automatic <code>gc</code> is skipped (see <code>pkg&gt; ?add</code>). Run <code>pkg&gt; instantiate</code> to finish installing.</p><p>Unless <code>--lazy</code> is given, the project will be precompiled after any package updates. For more information
-see <code>pkg&gt; ?precompile</code>.</p>    </section>
+with the project.</p><p>How far packages may be upgraded is limited by:</p><ul><li><code>--major</code> (the default): any newer version is allowed.</li><li><code>--minor</code>: the major version is kept.</li><li><code>--patch</code>: the major and minor versions are kept.</li><li><code>--fixed</code>: the version is kept.</li></ul><p>When no packages are given, the limit by default (<code>-p</code>/<code>--project</code>) only applies to the direct
+dependencies of the project, while with <code>-m</code>/<code>--manifest</code> it applies to every package in the
+manifest.</p><p>The given packages can be any packages in the manifest. By default (<code>--preserve=all</code>) only they
+are updated. With <code>--preserve=direct</code> their dependencies that are not direct dependencies of the project
+may be updated as well, and with <code>--preserve=none</code> all their dependencies may be.</p><p>With <code>--workspace</code>, the packages of all the projects in the workspace are updated when no packages are given.</p><p>With <code>--lazy</code>, the project and manifest are updated but installing is left for later (<code>pkg&gt; ?add</code>
+has the details), and automatic garbage collection is skipped. Use <code>pkg&gt; instantiate</code> to finish
+installing. Otherwise the project is precompiled after the update, see <code>pkg&gt; ?precompile</code>.</p><div class="admonition is-compat" id="Julia-1.14-39d15e472cb48e95"><header class="admonition-header">Julia 1.14<a class="admonition-anchor" href="#Julia-1.14-39d15e472cb48e95" title="Permalink"></a></header><div class="admonition-body"><p><code>--lazy</code> requires at least Julia 1.14.</p></div></div>    </section>
+</article><article class="docstring">
+    <header>
+        <a class="docstring-binding" id="repl-why" href="#repl-why">
+            <code>why</code>
+        </a>
+        —
+        <span class="docstring-category">REPL command</span>
+    </header>
+    <section><pre><code class="nohighlight hljs">why [--workspace] [-f|--forward] pkg[=uuid] ...</code></pre><p>Show why packages are in the manifest. The output is a tree with the package at the root and the
+packages that depend on it below, down to the direct dependencies of the project, which are
+highlighted. With <code>-f</code>/<code>--forward</code> the tree is instead printed top-down: the direct dependencies
+are the roots and only the paths that lead to the package are shown. The arrows on the tree
+branches point from a package to the package it depends on. A subtree that has already been shown
+elsewhere in the tree is marked with <code>(*)</code> and not repeated.</p><p>With <code>--workspace</code>, the dependencies of all the projects in the workspace are considered and not
+only those of the active project.</p><div class="admonition is-compat" id="Julia-1.9-f33879e1e22f697b"><header class="admonition-header">Julia 1.9<a class="admonition-anchor" href="#Julia-1.9-f33879e1e22f697b" title="Permalink"></a></header><div class="admonition-body"><p>This requires at least Julia 1.9.</p></div></div>    </section>
 </article><h2 id="registry-commands"><a class="docs-heading-anchor" href="#registry-commands"><code>registry</code> commands</a><a id="registry-commands-1"></a><a class="docs-heading-anchor-permalink" href="#registry-commands" title="Permalink"></a></h2><article class="docstring">
     <header>
         <a class="docstring-binding" id="repl-registry-add" href="#repl-registry-add">
@@ -202,9 +220,8 @@ see <code>pkg&gt; ?precompile</code>.</p>    </section>
         —
         <span class="docstring-category">REPL command</span>
     </header>
-    <section><pre><code class="nohighlight hljs">registry add reg...</code></pre><p>Add package registries <code>reg...</code> to the user depot. Without arguments
-it adds known registries, i.e. the General registry and registries
-served by the configured package server.</p><p><strong>Examples</strong></p><pre><code class="nohighlight hljs">pkg&gt; registry add General
+    <section><pre><code class="nohighlight hljs">registry add [reg...]</code></pre><p>Add package registries to the user depot. If no registries are given, the default registries are
+added, i.e. the General registry and the registries served by the configured package server.</p><p><strong>Examples</strong></p><pre><code class="nohighlight hljs">pkg&gt; registry add General
 pkg&gt; registry add https://www.my-custom-registry.com
 pkg&gt; registry add</code></pre>    </section>
 </article><article class="docstring">
@@ -215,7 +232,7 @@ pkg&gt; registry add</code></pre>    </section>
         —
         <span class="docstring-category">REPL command</span>
     </header>
-    <section><pre><code class="nohighlight hljs">registry [rm|remove] reg...</code></pre><p>Remove package registries <code>reg...</code>.</p><p><strong>Examples</strong></p><pre><code class="nohighlight hljs">pkg&gt; registry [rm|remove] General</code></pre>    </section>
+    <section><pre><code class="nohighlight hljs">registry [rm|remove] reg...</code></pre><p>Remove package registries.</p><p><strong>Examples</strong></p><pre><code class="nohighlight hljs">pkg&gt; registry rm General</code></pre>    </section>
 </article><article class="docstring">
     <header>
         <a class="docstring-binding" id="repl-registry-status" href="#repl-registry-status">
@@ -224,7 +241,7 @@ pkg&gt; registry add</code></pre>    </section>
         —
         <span class="docstring-category">REPL command</span>
     </header>
-    <section><pre><code class="nohighlight hljs">registry [st|status]</code></pre><p>Display information about installed registries.</p><p><strong>Examples</strong></p><pre><code class="nohighlight hljs">pkg&gt; registry status</code></pre>    </section>
+    <section><pre><code class="nohighlight hljs">registry [st|status]</code></pre><p>Show information about the installed registries.</p>    </section>
 </article><article class="docstring">
     <header>
         <a class="docstring-binding" id="repl-registry-update" href="#repl-registry-update">
@@ -233,10 +250,83 @@ pkg&gt; registry add</code></pre>    </section>
         —
         <span class="docstring-category">REPL command</span>
     </header>
-    <section><pre><code class="nohighlight hljs">registry [up|update]
-registry [up|update] reg...</code></pre><p>Update package registries <code>reg...</code>. If no registries are specified
-all registries will be updated.</p><p><strong>Examples</strong></p><pre><code class="nohighlight hljs">pkg&gt; registry up
+    <section><pre><code class="nohighlight hljs">registry [up|update] [reg...]</code></pre><p>Update the given package registries, or all registries if none are given.</p><p><strong>Examples</strong></p><pre><code class="nohighlight hljs">pkg&gt; registry up
 pkg&gt; registry up General</code></pre>    </section>
+</article><h2 id="app-commands"><a class="docs-heading-anchor" href="#app-commands"><code>app</code> commands</a><a id="app-commands-1"></a><a class="docs-heading-anchor-permalink" href="#app-commands" title="Permalink"></a></h2><article class="docstring">
+    <header>
+        <a class="docstring-binding" id="repl-app-add" href="#repl-app-add">
+            <code>app add</code>
+        </a>
+        —
+        <span class="docstring-category">REPL command</span>
+    </header>
+    <section><pre><code class="nohighlight hljs">app add pkg[=uuid] [@version] [#rev] ...</code></pre><p>Install the apps of the given packages. Each package is installed into an environment of its own
+and executables for its apps are created in <code>~/.julia/bin</code> (which should be added to <code>PATH</code>).
+Packages can be added from a registry, a git URL, or a local path (which needs to be a git repository).</p><p>A package that is already installed is replaced, and all of its apps are installed again.
+The previous installation is kept if the new one fails.</p><p><strong>Examples</strong></p><pre><code class="nohighlight hljs">pkg&gt; app add Example
+pkg&gt; app add Example@0.5.0
+pkg&gt; app add https://github.com/JuliaLang/Example.jl</code></pre>    </section>
+</article><article class="docstring">
+    <header>
+        <a class="docstring-binding" id="repl-app-develop" href="#repl-app-develop">
+            <code>app develop</code>
+        </a>
+        —
+        <span class="docstring-category">REPL command</span>
+    </header>
+    <section><pre><code class="nohighlight hljs">app [dev|develop] pkg[=uuid] ...
+app [dev|develop] path</code></pre><p>Like <code>pkg&gt; app add</code>, but the apps run directly from the developed package (see <code>pkg&gt; develop</code>),
+so that changes made to it are immediately reflected in the apps.</p><p><strong>Examples</strong></p><pre><code class="nohighlight hljs">pkg&gt; app develop Example
+pkg&gt; app develop https://github.com/JuliaLang/Example.jl
+pkg&gt; app develop ~/mypackages/Example</code></pre>    </section>
+</article><article class="docstring">
+    <header>
+        <a class="docstring-binding" id="repl-app-relink" href="#repl-app-relink">
+            <code>app relink</code>
+        </a>
+        —
+        <span class="docstring-category">REPL command</span>
+    </header>
+    <section><pre><code class="nohighlight hljs">app relink [app|pkg] ...</code></pre><p>Make apps use the julia that is running now instead of the julia they were installed with. This
+applies to the given apps (or the apps of the given packages), or to all installed apps if none are
+given. The versions of the packages are kept, but the app environments are resolved again for the
+running julia when needed.</p><p>Use this when the julia an app was installed with was removed (for example by juliaup) or to move
+apps to a newer julia. Apps whose package does not support the running julia according to its
+<code>julia</code> compat are skipped with a warning.</p><p><strong>Examples</strong></p><pre><code class="nohighlight hljs">pkg&gt; app relink
+pkg&gt; app relink Example</code></pre>    </section>
+</article><article class="docstring">
+    <header>
+        <a class="docstring-binding" id="repl-app-remove" href="#repl-app-remove">
+            <code>app remove</code>
+        </a>
+        —
+        <span class="docstring-category">REPL command</span>
+    </header>
+    <section><pre><code class="nohighlight hljs">app [rm|remove] app|pkg ...</code></pre><p>Remove the given apps, or all the apps of the given packages. Their executables are removed from
+<code>~/.julia/bin</code> and, when the last app of a package is removed, so is the environment of the package.</p><p><strong>Examples</strong></p><pre><code class="nohighlight hljs">pkg&gt; app rm Example
+pkg&gt; app rm exampleapp</code></pre>    </section>
+</article><article class="docstring">
+    <header>
+        <a class="docstring-binding" id="repl-app-status" href="#repl-app-status">
+            <code>app status</code>
+        </a>
+        —
+        <span class="docstring-category">REPL command</span>
+    </header>
+    <section><pre><code class="nohighlight hljs">app [st|status] [app|pkg] ...</code></pre><p>Show the installed apps, the version of their package, and the julia command that runs them.
+If apps or packages are given, the output is limited to those.</p>    </section>
+</article><article class="docstring">
+    <header>
+        <a class="docstring-binding" id="repl-app-update" href="#repl-app-update">
+            <code>app update</code>
+        </a>
+        —
+        <span class="docstring-category">REPL command</span>
+    </header>
+    <section><pre><code class="nohighlight hljs">app [up|update] [app|pkg] ...</code></pre><p>Update the packages providing the given apps (or the given packages) to the latest compatible
+version, or all installed apps if none are given. For developed packages the dependencies of
+the project are updated instead.</p><p>Apps of a package that have been removed with <code>pkg&gt; app rm</code> are not installed again.</p><p><strong>Examples</strong></p><pre><code class="nohighlight hljs">pkg&gt; app update
+pkg&gt; app update Example</code></pre>    </section>
 </article><h2 id="Other-commands"><a class="docs-heading-anchor" href="#Other-commands">Other commands</a><a id="Other-commands-1"></a><a class="docs-heading-anchor-permalink" href="#Other-commands" title="Permalink"></a></h2><article class="docstring">
     <header>
         <a class="docstring-binding" id="repl-activate" href="#repl-activate">
@@ -247,16 +337,20 @@ pkg&gt; registry up General</code></pre>    </section>
     </header>
     <section><pre><code class="nohighlight hljs">activate
 activate [--shared] path
+activate @name
 activate --temp
-activate - (activates the previously active environment)</code></pre><p>Activate the environment at the given <code>path</code>, or return to the default environment if no
-<code>path</code> is specified. When called with no arguments, this returns you to the default shared
-environment (typically <code>@v#.#</code> in <code>~/.julia/environments/v#.#/</code>), which is the standard way
-to &quot;deactivate&quot; a project environment.</p><p>The active environment is the environment that is modified by executing package commands.
+activate -</code></pre><p>Activate the environment at the given path, or return to the default environment if no path is given.
+The active environment is the environment that is modified by executing package commands.
 Activating an environment only affects the current Julia session and does not persist when
-you restart Julia (unless you use the <code>--project</code> startup flag).</p><p>When the option <code>--shared</code> is given, <code>path</code> will be assumed to be a directory name and searched for in the
-<code>environments</code> folders of the depots in the depot stack. In case no such environment exists in any of the depots,
-it will be placed in the first depot of the stack.</p><p>Use the <code>--temp</code> option to create temporary environments which are removed when the julia
-process is exited.</p><p>Use a single <code>-</code> to activate the previously active environment.</p>    </section>
+you restart Julia (unless you use the <code>--project</code> startup flag).</p><p>With no arguments, no project is explicitly active anymore and the active environment is the first
+one in <code>LOAD_PATH</code>, which by default is the shared environment <code>@v#.#</code> in
+<code>~/.julia/environments/v#.#/</code>. This is the way to &quot;deactivate&quot; a project environment; there is no
+separate <code>deactivate</code> command.</p><p>What a path activates is decided as follows:</p><ul><li>With <code>--shared</code>, it is the name of a shared environment: the first existing environment with
+that name in the <code>environments</code> directories of the depots, or else a new one in the first depot.</li><li>If it is an existing directory, the environment there is activated.</li><li>If it is the name of a dependency of the active project that tracks a path
+(see <code>pkg&gt; develop</code>), the environment at the tracked path is activated.</li><li>Otherwise the environment at the path is activated, even though it does not exist yet. It is
+created by the first command that modifies it.</li></ul><p>With <code>--temp</code>, a temporary environment is created and activated. It is removed when the julia
+process exits.</p><p><code>activate @name</code> is the same as <code>activate --shared name</code>, and <code>activate -</code> activates the
+previously active environment.</p>    </section>
 </article><article class="docstring">
     <header>
         <a class="docstring-binding" id="repl-gc" href="#repl-gc">
@@ -265,10 +359,10 @@ process is exited.</p><p>Use a single <code>-</code> to activate the previously 
         —
         <span class="docstring-category">REPL command</span>
     </header>
-    <section><pre><code class="nohighlight hljs">gc [-v|--verbose]</code></pre><p>Free disk space by garbage collecting packages, artifacts, repos and
-scratchspaces that can not be reached from any existing project.
-Use verbose mode for detailed output.
-The <code>--all</code> option is accepted for backwards compatibility but has no effect.</p>    </section>
+    <section><pre><code class="nohighlight hljs">gc [-v|--verbose]</code></pre><p>Free disk space by deleting the packages, artifacts, repos and scratch spaces that are not used by
+any existing project. These are found by going through all known <code>Manifest.toml</code> and <code>Artifacts.toml</code>
+files, forgetting those that have been deleted. What is unused is deleted immediately.</p><p>With <code>-v</code>/<code>--verbose</code>, more detailed output is shown.</p><p>The <code>--all</code> option is accepted for backwards compatibility but has no effect.</p><p>Garbage collection also runs automatically, at most once a week. To disable that, set the environment
+variable <code>JULIA_PKG_GC_AUTO</code> to <code>false</code> before starting Julia.</p>    </section>
 </article><article class="docstring">
     <header>
         <a class="docstring-binding" id="repl-help" href="#repl-help">
@@ -287,15 +381,19 @@ If <code>cmd</code> is a full command, display help for <code>cmd</code>.</p>   
         —
         <span class="docstring-category">REPL command</span>
     </header>
-    <section><pre><code class="nohighlight hljs">instantiate [-v|--verbose] [--workspace] [--julia_version_strict] [-u|--update_on_mismatch]
-instantiate [-v|--verbose] [--workspace] [--julia_version_strict] [-u|--update_on_mismatch] [-m|--manifest]
-instantiate [-v|--verbose] [--workspace] [--julia_version_strict] [-u|--update_on_mismatch] [-p|--project]</code></pre><p>Download all the dependencies for the current project at the version given by the project&#39;s manifest.
-If no manifest exists or the <code>--project</code> option is given, resolve and download the dependencies compatible with the project.
-If <code>--workspace</code> is given, all dependencies in the workspace will be downloaded.
-If <code>--julia_version_strict</code> is given, manifest version check failures will error instead of log warnings.
-If <code>-u</code>/<code>--update_on_mismatch</code> is given, fall back to <code>pkg&gt; update</code> when the manifest does not match the project or
-was resolved with a different Julia minor version, instead of warning or erroring. Useful for tooling environments
-where any compatible set of dependency versions is acceptable.</p><p>After packages have been installed the project will be precompiled. For more information see <code>pkg&gt; ?precompile</code>.</p>    </section>
+    <section><pre><code class="nohighlight hljs">instantiate [-v|--verbose] [--workspace] [--julia_version_strict] [-u|--update_on_mismatch] [-m|--manifest|-p|--project]</code></pre><p>Download and install the dependencies of the active project at the versions recorded in its manifest.
+Only the packages that the active project depends on, directly or indirectly, are installed. For a
+project in a workspace this can be far fewer than the packages in the manifest, which is shared by
+the whole workspace. With <code>--workspace</code>, the dependencies of all the projects in the workspace are installed.</p><p>If there is no manifest, the dependencies are resolved from the project file, as by <code>pkg&gt; update</code>,
+and a manifest is written. With <code>-p</code>/<code>--project</code> this is done even if a manifest exists, and
+with <code>-m</code>/<code>--manifest</code> it is an error if there is no manifest. If there is a manifest but no project
+file, a project file with all the packages in the manifest as dependencies is created.</p><p>The manifest is used as it is and is not resolved again. A warning is shown if the dependencies or
+compat entries of the project have changed since the manifest was resolved (it is an error if a
+dependency of the project is missing from the manifest); use <code>pkg&gt; resolve</code> to bring the manifest up
+to date. A warning is also shown if the manifest was resolved with another minor version of Julia,
+which <code>--julia_version_strict</code> turns into an error.</p><p>With <code>-u</code>/<code>--update_on_mismatch</code>, a manifest that does not match the project or the Julia version is
+not used. The environment is updated instead, as by <code>pkg&gt; update</code>. This is meant for tooling
+environments where any set of versions compatible with the project will do.</p><p>With <code>-v</code>/<code>--verbose</code>, the output of build scripts is printed instead of written to the <code>build.log</code> files.</p><p>After packages have been installed the project is precompiled, see <code>pkg&gt; ?precompile</code>.</p><div class="admonition is-compat" id="Julia-1.12-3353ad20b57e3aea"><header class="admonition-header">Julia 1.12<a class="admonition-anchor" href="#Julia-1.12-3353ad20b57e3aea" title="Permalink"></a></header><div class="admonition-body"><p><code>--julia_version_strict</code> requires at least Julia 1.12.</p></div></div><div class="admonition is-compat" id="Julia-1.14-1353d89523166618"><header class="admonition-header">Julia 1.14<a class="admonition-anchor" href="#Julia-1.14-1353d89523166618" title="Permalink"></a></header><div class="admonition-body"><p><code>-u</code>/<code>--update_on_mismatch</code> requires at least Julia 1.14.</p></div></div>    </section>
 </article><article class="docstring">
     <header>
         <a class="docstring-binding" id="repl-precompile" href="#repl-precompile">
@@ -304,18 +402,28 @@ where any compatible set of dependency versions is acceptable.</p><p>After packa
         —
         <span class="docstring-category">REPL command</span>
     </header>
-    <section><pre><code class="nohighlight hljs">precompile [--workspace] [--noskip] [--force]
-precompile [--monitor | --stop | --cancel]
-precompile [--workspace] [--noskip] [--force] pkgs...</code></pre><p>Precompile all or specified dependencies of the project in parallel.
-The <code>startup.jl</code> file is disabled during precompilation unless julia is started with <code>--startup-file=yes</code>.
-The <code>workspace</code> option will precompile all packages in the workspace and not only the active project.</p><p>When a package fails to precompile, the packages that depend on it are skipped rather than
-attempted, since loading the failed dependency would fail again. Pass <code>--noskip</code> to attempt them
-anyway, for example when a package only loads that dependency on some platforms.</p><p><code>--force</code> recompiles packages even if their cache files are already up to date. Standard
-libraries are never recompiled by this.</p><p>Errors will only throw when precompiling the top-level dependencies, given that
-not all manifest dependencies may be loaded by the top-level dependencies on the given system.</p><p>This method is called automatically after any Pkg action that changes the manifest.
-Any packages that have previously errored during precompilation won&#39;t be retried in auto mode
-until they have changed. To disable automatic precompilation set the environment variable <code>JULIA_PKG_PRECOMPILE_AUTO=0</code>.
-To manually control the number of tasks used set the environment variable <code>JULIA_NUM_PRECOMPILE_TASKS</code>.</p><p>Background precompilation control (after detaching with <code>d</code> during precompilation):</p><ul><li><code>--monitor</code>: Reattach to the running background precompilation</li><li><code>--stop</code>: Gracefully stop background precompilation (waits for active jobs to finish)</li><li><code>--cancel</code>: Cancel background precompilation immediately (interrupts active jobs)</li></ul><p>Keyboard controls during precompilation:</p><ul><li><code>d</code>/<code>q</code>/<code>]</code>: Detach (return to REPL, precompilation continues in background)</li><li><code>c</code>: Cancel precompilation (kills subprocesses, prompts for confirmation)</li><li><code>i</code>: Send a profiling signal to subprocesses for a profile peek</li><li><code>v</code>: Toggle verbose mode (timing, worker PID, CPU%, memory)</li><li><code>?</code>/<code>h</code>: Show keyboard shortcut help</li><li><code>Ctrl-C</code>: Interrupt (sends SIGINT to subprocesses, shows output)</li></ul>    </section>
+    <section><pre><code class="nohighlight hljs">precompile [--workspace] [--noskip] [--force] [pkgs...]
+precompile --monitor | --stop | --cancel</code></pre><p>Precompile the given packages, or all the dependencies of the project if none are given, in parallel.
+With <code>--workspace</code>, the packages of all the projects in the workspace are precompiled and not
+only those of the active project.</p><p>When a package fails to precompile, the packages that depend on it are skipped rather than
+attempted, since loading the failed dependency would fail again. With <code>--noskip</code> they are
+attempted anyway, for example when a package only loads that dependency on some platforms.</p><p>With <code>--force</code>, packages are recompiled even if their cache files are already up to date. Standard
+libraries are never recompiled by this.</p><p>A failure to precompile is only an error for the direct dependencies of the project, since a package
+further down in the manifest may never be loaded on this system.</p><p>Precompilation runs automatically after Pkg commands that install or update packages (unless they
+are lazy). Packages that have errored during precompilation are then not retried until they have
+changed. To disable automatic precompilation set the environment variable
+<code>JULIA_PKG_PRECOMPILE_AUTO</code> to <code>0</code>. The number of tasks used is controlled by the environment
+variable <code>JULIA_NUM_PRECOMPILE_TASKS</code>. The <code>startup.jl</code> file is disabled during precompilation
+unless julia is started with <code>--startup-file=yes</code>.</p><p>During interactive precompilation the following keyboard controls are available:</p><ul><li><code>d</code>/<code>q</code>/<code>]</code>: Detach. Return to the REPL while precompilation continues in the background.</li><li><code>c</code>: Cancel. Kills all subprocesses, after a confirmation.</li><li><code>i</code>: Info. Sends a profiling signal to subprocesses for a profile peek.</li><li><code>v</code>: Toggle verbose mode, which shows timing, worker PID, CPU% and memory per compiling package.</li><li><code>?</code>/<code>h</code>: Show keyboard shortcut help.</li><li><code>Ctrl-C</code>: Interrupt. Sends SIGINT to subprocesses and shows their output.</li></ul><p>A detached precompilation is controlled with:</p><ul><li><code>--monitor</code>: Reattach to it.</li><li><code>--stop</code>: Stop it gracefully, waiting for the active jobs to finish.</li><li><code>--cancel</code>: Cancel it immediately, interrupting the active jobs.</li></ul>    </section>
+</article><article class="docstring">
+    <header>
+        <a class="docstring-binding" id="repl-redo" href="#repl-redo">
+            <code>redo</code>
+        </a>
+        —
+        <span class="docstring-category">REPL command</span>
+    </header>
+    <section><pre><code class="nohighlight hljs">redo</code></pre><p>Redo the change that was undone by the latest <code>pkg&gt; undo</code>.</p>    </section>
 </article><article class="docstring">
     <header>
         <a class="docstring-binding" id="repl-resolve" href="#repl-resolve">
@@ -324,10 +432,12 @@ To manually control the number of tasks used set the environment variable <code>
         —
         <span class="docstring-category">REPL command</span>
     </header>
-    <section><pre><code class="nohighlight hljs">resolve [--lazy]</code></pre><p>Resolve the project i.e. run package resolution and update the Manifest. This is useful in case the dependencies of developed
-packages have changed causing the current Manifest to be out of sync.
-With <code>--lazy</code>, the project and manifest are updated but nothing new is installed
-(see <code>pkg&gt; ?add</code>). Run <code>pkg&gt; instantiate</code> to finish installing.</p>    </section>
+    <section><pre><code class="nohighlight hljs">resolve [--lazy]</code></pre><p>Run package resolution and update the manifest to match the project, keeping the versions of the
+packages that are already in the manifest. Commands like <code>pkg&gt; add</code> and <code>pkg&gt; rm</code> do this
+automatically, but it is needed when the manifest is out of sync, e.g. after editing
+<code>Project.toml</code> by hand or when the dependencies of a package that tracks a path
+(see <code>pkg&gt; develop</code>) have changed.</p><p>With <code>--lazy</code>, the manifest is updated but installing is left for later (<code>pkg&gt; ?add</code> has the
+details). Use <code>pkg&gt; instantiate</code> to finish installing.</p><div class="admonition is-compat" id="Julia-1.14-39d15e472cb48e95"><header class="admonition-header">Julia 1.14<a class="admonition-anchor" href="#Julia-1.14-39d15e472cb48e95" title="Permalink"></a></header><div class="admonition-body"><p><code>--lazy</code> requires at least Julia 1.14.</p></div></div>    </section>
 </article><article class="docstring">
     <header>
         <a class="docstring-binding" id="repl-status" href="#repl-status">
@@ -336,27 +446,40 @@ With <code>--lazy</code>, the project and manifest are updated but nothing new i
         —
         <span class="docstring-category">REPL command</span>
     </header>
-    <section><pre><code class="nohighlight hljs">[st|status] [-d|--diff] [--workspace] [-o|--outdated] [--deprecated] [pkgs...]
-[st|status] [-d|--diff] [--workspace] [-o|--outdated] [--deprecated] [-p|--project] [pkgs...]
-[st|status] [-d|--diff] [--workspace] [-o|--outdated] [--deprecated] [-m|--manifest] [pkgs...]
-[st|status] [-d|--diff] [--workspace] [-e|--extensions] [-p|--project] [pkgs...]
-[st|status] [-d|--diff] [--workspace] [-e|--extensions] [-m|--manifest] [pkgs...]
-[st|status] [-c|--compat] [pkgs...]</code></pre><p>Show the status of the current environment. Packages marked with <code>⌃</code> have new
-versions available. Whether they can be installed depends on the other packages
-in the environment: <code>pkg&gt; status --outdated</code> shows the packages that are not at
-their latest version and resolves an update (without changing anything) to tell
-them apart. There <code>⌃</code> marks the packages that <code>pkg&gt; up</code> upgrades and <code>⌅</code> those
-that it leaves at their version, followed by the packages holding them back.
-Packages marked with <code>○</code> are not precompiled yet and can be precompiled via <code>pkg&gt; precompile</code>.
-Packages marked with <code>[yanked]</code> have been yanked from the registry and should be
-updated or removed. Packages marked with <code>[deprecated]</code> are no longer maintained.</p><p>Use <code>pkg&gt; status --deprecated</code> to show only deprecated packages along with deprecation
-information such as the reason and alternative packages (if provided by the registry).</p><p>Use <code>pkg&gt; status --extensions</code> to show dependencies with extensions and what extension dependencies
-of those that are currently loaded.</p><p>In <code>--project</code> mode (default), the status of the project file is summarized. In <code>--manifest</code>
-mode the output also includes the recursive dependencies of added packages given in the manifest.
-If there are any packages listed as arguments the output will be limited to those packages.
-The <code>--diff</code> option will, if the environment is in a git repository, limit
-the output to the difference as compared to the last git commit.
-The <code>--compat</code> option alone shows project compat entries.
-The <code>--workspace</code> option shows the (merged) status of packages in the workspace.</p><div class="admonition is-compat" id="Julia-1.8-2ed8e94c8399fcdc"><header class="admonition-header">Julia 1.8<a class="admonition-anchor" href="#Julia-1.8-2ed8e94c8399fcdc" title="Permalink"></a></header><div class="admonition-body"><p>The <code>⌃</code> and <code>⌅</code> indicators were added in Julia 1.8.
-The <code>--outdated</code> and <code>--compat</code> options require at least Julia 1.8.</p></div></div><div class="admonition is-compat" id="Julia-1.14-54d59f1c531556f8"><header class="admonition-header">Julia 1.14<a class="admonition-anchor" href="#Julia-1.14-54d59f1c531556f8" title="Permalink"></a></header><div class="admonition-body"><p>As of Julia 1.14 the <code>⌅</code> indicator is only shown with <code>--outdated</code>.</p></div></div>    </section>
-</article></article><nav class="docs-footer"><a class="docs-footer-prevpage" href="../toml-files/">« <strong>11.</strong> <code>Project.toml</code> and <code>Manifest.toml</code></a><a class="docs-footer-nextpage" href="../api/"><strong>13.</strong> API Reference »</a><div class="flexbox-break"></div><p class="footer-message">Powered by <a href="https://github.com/JuliaDocs/Documenter.jl">Documenter.jl</a> and the <a href="https://julialang.org/">Julia Programming Language</a>.</p></nav></div><div class="modal" id="documenter-settings"><div class="modal-background"></div><div class="modal-card"><header class="modal-card-head"><p class="modal-card-title">Settings</p><button class="delete"></button></header><section class="modal-card-body"><p><label class="label">Theme</label><div class="select"><select id="documenter-themepicker"><option value="auto">Automatic (OS)</option><option value="documenter-light">documenter-light</option><option value="documenter-dark">documenter-dark</option><option value="catppuccin-latte">catppuccin-latte</option><option value="catppuccin-frappe">catppuccin-frappe</option><option value="catppuccin-macchiato">catppuccin-macchiato</option><option value="catppuccin-mocha">catppuccin-mocha</option></select></div></p><hr/><p>This document was generated with <a href="https://github.com/JuliaDocs/Documenter.jl">Documenter.jl</a> version 1.20.0 on <span class="colophon-date" title="Friday 11 December 2026 11:38">Friday 11 December 2026</span>. Using Julia version 1.15.0-DEV.1247.</p></section><footer class="modal-card-foot"></footer></div></div></div></body></html>
+    <section><pre><code class="nohighlight hljs">[st|status] [-p|--project|-m|--manifest] [-d|--diff] [--workspace] [-o|--outdated] [--deprecated] [pkgs...]
+[st|status] [-p|--project|-m|--manifest] [-d|--diff] [--workspace] [-e|--extensions] [pkgs...]
+[st|status] [-c|--compat] [pkgs...]</code></pre><p>Show the status of the active environment. By default (<code>-p</code>/<code>--project</code>) the packages in the project
+are shown, and with <code>-m</code>/<code>--manifest</code> also their recursive dependencies in the manifest. If packages
+are given, the output is limited to those.</p><p>Packages marked with <code>⌃</code> have new versions available. Whether a new version can be installed, e.g. with
+<code>pkg&gt; update</code>, depends on the other packages in the environment, see <code>-o</code>/<code>--outdated</code> below.
+Packages marked with <code>○</code> are not precompiled yet, see <code>pkg&gt; precompile</code>.
+Packages marked with <code>[yanked]</code> are at versions that have been yanked from the registry and should be
+updated or removed, as they may contain bugs or security vulnerabilities.
+Packages marked with <code>[deprecated]</code> are no longer maintained.</p><p>With <code>-o</code>/<code>--outdated</code>, only the packages that are not at their latest version are shown, together
+with their latest version and what keeps them from it: other packages or the compat entries of the
+project. To find this out, Pkg resolves what <code>pkg&gt; update</code> would do, without changing or downloading
+anything. Here <code>⌃</code> marks the packages that an update would upgrade and <code>⌅</code> those that it would leave
+at their version. A package is listed as holding another one back if the version it would have after
+the update is not compatible with the latest version of the other package. As an example, the output</p><pre><code class="nohighlight hljs">⌃ [a8cc5b0e] Crayons v2.0.0 [&lt;v3.0.0], (&lt;v4.0.4) [compat]
+⌅ [b8a86587] NearestNeighbors v0.4.8 (&lt;v0.4.9) [compat]
+⌅ [2ab3a3ac] LogExpFunctions v0.2.5 (&lt;v0.3.0): SpecialFunctions</code></pre><p>means that the latest version of Crayons is 4.0.4 but an update only upgrades it to 3.0.0,
+the latest version compatible with the <code>[compat]</code> section of the project.
+The latest version of NearestNeighbors is 0.4.9 but the compat entries of the project
+hold it back at 0.4.8.
+The latest version of LogExpFunctions is 0.3.0 but SpecialFunctions holds it back at 0.2.5.</p><p>With <code>--deprecated</code>, only the deprecated packages are shown, along with the reason and the alternative
+packages if the registry gives them.</p><p>With <code>-e</code>/<code>--extensions</code>, the dependencies that have extensions are shown, with their extensions and
+which of the extension dependencies are loaded.</p><p>With <code>-d</code>/<code>--diff</code>, if the environment is in a git repository, the output is limited to the difference
+from the last git commit.</p><p>With <code>-c</code>/<code>--compat</code>, the compat entries of the project are shown instead. This cannot be combined with
+the options above.</p><p>With <code>--workspace</code>, the merged status of all the projects in the workspace is shown.</p><div class="admonition is-compat" id="Julia-1.8-fee7abba8e478672"><header class="admonition-header">Julia 1.8<a class="admonition-anchor" href="#Julia-1.8-fee7abba8e478672" title="Permalink"></a></header><div class="admonition-body"><p>The <code>⌃</code> and <code>⌅</code> indicators, <code>-o</code>/<code>--outdated</code> and <code>-c</code>/<code>--compat</code> require at least Julia 1.8.</p></div></div><div class="admonition is-compat" id="Julia-1.14-79eef14491b39557"><header class="admonition-header">Julia 1.14<a class="admonition-anchor" href="#Julia-1.14-79eef14491b39557" title="Permalink"></a></header><div class="admonition-body"><p>As of Julia 1.14 the <code>⌅</code> indicator is only shown with <code>-o</code>/<code>--outdated</code>, where the
+indicators say what an update does.</p></div></div>    </section>
+</article><article class="docstring">
+    <header>
+        <a class="docstring-binding" id="repl-undo" href="#repl-undo">
+            <code>undo</code>
+        </a>
+        —
+        <span class="docstring-category">REPL command</span>
+    </header>
+    <section><pre><code class="nohighlight hljs">undo</code></pre><p>Undo the latest change to the active project. Only the changes made in the current Julia session
+can be undone, up to a maximum of 50 states.</p><p>See also <code>pkg&gt; redo</code>.</p>    </section>
+</article></article><nav class="docs-footer"><a class="docs-footer-prevpage" href="../toml-files/">« <strong>11.</strong> <code>Project.toml</code> and <code>Manifest.toml</code></a><a class="docs-footer-nextpage" href="../api/"><strong>13.</strong> API Reference »</a><div class="flexbox-break"></div><p class="footer-message">Powered by <a href="https://github.com/JuliaDocs/Documenter.jl">Documenter.jl</a> and the <a href="https://julialang.org/">Julia Programming Language</a>.</p></nav></div><div class="modal" id="documenter-settings"><div class="modal-background"></div><div class="modal-card"><header class="modal-card-head"><p class="modal-card-title">Settings</p><button class="delete"></button></header><section class="modal-card-body"><p><label class="label">Theme</label><div class="select"><select id="documenter-themepicker"><option value="auto">Automatic (OS)</option><option value="documenter-light">documenter-light</option><option value="documenter-dark">documenter-dark</option><option value="catppuccin-latte">catppuccin-latte</option><option value="catppuccin-frappe">catppuccin-frappe</option><option value="catppuccin-macchiato">catppuccin-macchiato</option><option value="catppuccin-mocha">catppuccin-mocha</option></select></div></p><hr/><p>This document was generated with <a href="https://github.com/JuliaDocs/Documenter.jl">Documenter.jl</a> version 1.20.0 on <span class="colophon-date" title="Monday 14 December 2026 15:09">Monday 14 December 2026</span>. Using Julia version 1.15.0-DEV.1272.</p></section><footer class="modal-card-foot"></footer></div></div></div></body></html>
