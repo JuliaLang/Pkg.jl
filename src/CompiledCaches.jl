@@ -92,32 +92,50 @@ function read_cache_header(io::IO, path::String)
     format = read(io, UInt16)
     check(read(io, UInt16) == 0xfeff)
     check(read(io, UInt8) == sizeof(Ptr{Cvoid}))
-    read_cstring(io) # OS
-    read_cstring(io) # arch
-    julia_version = VersionNumber(read_cstring(io))
     # 12: Julia 1.10 to 1.13, 13: edition, 14: header flags, 15: GC ABI,
-    # 16: second cache flags byte, 17 and 18: no change to the header
-    12 <= format <= 18 || return nothing
-    if format <= 13
-        read_cstring(io) # git branch
-        read_cstring(io) # git commit
-        check(read(io, UInt8) == 0) # the header of a native code image, not of a .ji
-        checksum = read(io, UInt64)
-    else
-        format >= 15 && read_cstring(io) # GC ABI
+    # 16: second cache flags byte, 17 and 18: no change to the header,
+    # 19: fixed-size header (`JIHeader` in `base/loading.jl`), no `srctextpos`
+    12 <= format <= 19 || return nothing
+    if format >= 19
+        skip(io, 1) # reserved
+        header_size = read(io, UInt16)
         flags = read(io, UInt32)
         check(flags & 0x01 != 0) # a package image, not a system image
-        read_cstring(io) # git branch
-        read_cstring(io) # git commit
         checksum = UInt64(read(io, UInt32))
+        # NUL-padded "OS;arch;version;GC ABI;git commit"
+        compat = read(io, 128)
+        n = findfirst(==(0x00), compat)
+        check(n !== nothing)
+        fields = split(String(compat[1:(n - 1)]), ';')
+        check(length(fields) >= 3)
+        julia_version = VersionNumber(fields[3])
+        seek(io, header_size)
+    else
+        read_cstring(io) # OS
+        read_cstring(io) # arch
+        julia_version = VersionNumber(read_cstring(io))
+        if format <= 13
+            read_cstring(io) # git branch
+            read_cstring(io) # git commit
+            check(read(io, UInt8) == 0) # the header of a native code image, not of a .ji
+            checksum = read(io, UInt64)
+        else
+            format >= 15 && read_cstring(io) # GC ABI
+            flags = read(io, UInt32)
+            check(flags & 0x01 != 0) # a package image, not a system image
+            read_cstring(io) # git branch
+            read_cstring(io) # git commit
+            checksum = UInt64(read(io, UInt32))
+        end
+        skip(io, 16) # datastartpos, dataendpos
     end
-    skip(io, 16) # datastartpos, dataendpos
 
     # The part written by `write_header` in `base/loading.jl`; see `_parse_cache_header`
     skip(io, format >= 16 ? 3 : format >= 13 ? 2 : 1) # cache flags (and edition)
     modules = read_module_list(io, checksum, false)
     check(!isempty(modules))
     totbytes = read(io, Int64)
+    format >= 19 && (totbytes -= 8) # it counts itself
     entry = nothing
     while true
         n = read(io, Int32)
@@ -151,27 +169,28 @@ function read_cache_header(io::IO, path::String)
     check(entry !== nothing)
     prefs_pos = position(io)
     blob_first = julia_version >= v"1.13-"
+    srctextpos = format < 19
     check(
-        skip_preferences_at(io, prefs_pos, totbytes, blob_first) ||
-            skip_preferences_at(io, prefs_pos, totbytes, !blob_first)
+        skip_preferences_at(io, prefs_pos, totbytes, blob_first, srctextpos) ||
+            skip_preferences_at(io, prefs_pos, totbytes, !blob_first, srctextpos)
     )
     required = read_module_list(io, checksum, true)
     return CacheHeader(path, julia_version, modules, required, entry)
 end
 
-function skip_preferences_at(io::IO, pos::Integer, totbytes::Int64, blob::Bool)
+function skip_preferences_at(io::IO, pos::Integer, totbytes::Int64, blob::Bool, srctextpos::Bool)
     seek(io, pos)
     return try
-        skip_preferences(io, totbytes, blob)
+        skip_preferences(io, totbytes, blob, srctextpos)
     catch e
         e isa EOFError || rethrow()
         false
     end
 end
 
-# Skip the preferences and `srctextpos`, the rest of the `totbytes` accounted part of the
-# header; whether the bytes add up.
-function skip_preferences(io::IO, totbytes::Int64, blob::Bool)
+# Skip the preferences and `srctextpos` (before format 19), the rest of the `totbytes`
+# accounted part of the header; whether the bytes add up.
+function skip_preferences(io::IO, totbytes::Int64, blob::Bool, srctextpos::Bool)
     if blob
         n = read(io, Int32)
         0 <= n <= totbytes || return false
@@ -189,8 +208,10 @@ function skip_preferences(io::IO, totbytes::Int64, blob::Bool)
         skip(io, 8)
         totbytes -= 8
     end
-    skip(io, 8) # srctextpos
-    totbytes -= 8
+    if srctextpos
+        skip(io, 8)
+        totbytes -= 8
+    end
     return totbytes == 0
 end
 
