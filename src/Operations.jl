@@ -1012,6 +1012,20 @@ function workspace_project_files(env::EnvCache)
     return sort!(files; by = first)
 end
 
+# The workspace projects whose compat entry for `name` excludes version `v`, by
+# project name (or directory, relative to the workspace root, when unnamed).
+function workspace_projects_excluding(env::EnvCache, name::String, v::VersionNumber)
+    projects = String[]
+    overridden = get_compat_override_workspace(env, name) !== nothing
+    for (file, project) in workspace_project_files(env)
+        spec = overridden ? get_compat_override(project, name) : get_compat(project, name)
+        (spec === nothing || v in spec) && continue
+        dir = dirname(file)
+        push!(projects, something(project.name, isempty(dir) ? "." : dir))
+    end
+    return sort!(projects)
+end
+
 # The line each of a TOML file's entries is written on, by section and key:
 # `lines["compat"]["DataFrames"]`. TOML.parse drops line numbers, and an editor
 # opens `path:line`, so the file's text is scanned for its entries -- once per
@@ -4621,6 +4635,7 @@ struct PackageStatusData
     upgradable::Bool
     heldback::Bool
     compat_data::Union{Nothing, Tuple{Vector{String}, VersionNumber, VersionNumber}}
+    compat_projects::Vector{String} # workspace projects whose compat holds the package back
     changed::Bool
     extinfo::Union{Nothing, Vector{ExtInfo}}
     deprecation_info::Union{Nothing, Dict{String, Any}}
@@ -4793,7 +4808,9 @@ end
         all_packages_downloaded &= (!changed || pkg_downloaded)
         no_packages_upgradable &= (!changed || !pkg_upgradable)
 
-        push!(package_statuses, PackageStatusData(uuid, old, new, pkg_downloaded, pkg_upgradable, pkg_heldback, cinfo, changed, ext_info, deprecation_info))
+        compat_projects = outdated && cinfo !== nothing && cinfo[1] == ["compat"] ?
+            workspace_projects_excluding(env, new.name, cinfo[2]) : String[]
+        push!(package_statuses, PackageStatusData(uuid, old, new, pkg_downloaded, pkg_upgradable, pkg_heldback, cinfo, compat_projects, changed, ext_info, deprecation_info))
     end
 
     # Not for diffs: those are printed right before the new packages get precompiled.
@@ -4867,7 +4884,8 @@ end
             end
             printstyled(io, " (<v", max_version, ")"; color = Base.warn_color())
             if packages_holding_back == ["compat"]
-                printstyled(io, " [compat]"; color = :light_magenta)
+                projects = isempty(pkg.compat_projects) ? "" : " in " * join(pkg.compat_projects, ", ")
+                printstyled(io, " [compat", projects, "]"; color = :light_magenta)
             elseif packages_holding_back == ["sysimage"]
                 printstyled(io, " [sysimage]"; color = :light_magenta)
             elseif packages_holding_back == ["pinned"]

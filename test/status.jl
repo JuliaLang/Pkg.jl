@@ -645,6 +645,37 @@ end
     end
 end
 
+@testset "status --outdated: names the workspace project whose compat holds back" begin
+    isolate(loaded_depot = true) do
+        mktempdir() do dir
+            mkpath(joinpath(dir, "test"))
+            write(
+                joinpath(dir, "Project.toml"), """
+                name = "Root"
+                [deps]
+                Example = "7876af07-990d-54b4-ab0e-23690620f79a"
+                [workspace]
+                projects = ["test"]
+                """
+            )
+            write(
+                joinpath(dir, "test", "Project.toml"), """
+                [deps]
+                Example = "7876af07-990d-54b4-ab0e-23690620f79a"
+                [compat]
+                Example = "=0.5.3"
+                """
+            )
+            Pkg.activate(dir; io = devnull)
+            Pkg.resolve(; io = devnull)
+            io = IOBuffer()
+            Pkg.status(; outdated = true, workspace = true, io = io)
+            str = String(take!(io))
+            @test occursin(r"Example v0\.5\.3 \(<v[\d.]+\) \[compat in test\]", str)
+        end
+    end
+end
+
 if :version in fieldnames(Base.PkgOrigin)
     sysimage_origin(version) = (origin = Base.PkgOrigin(); origin.version = version; origin)
 
