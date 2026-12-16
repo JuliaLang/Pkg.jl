@@ -84,6 +84,48 @@ for v in (nothing, "true")
                     end
                 end
             end
+            # https://github.com/JuliaLang/Pkg.jl/issues/3434
+            # Adding without a rev tracks the default branch of the remote, also when the
+            # default branch changed after the repo was cloned into the clone cache.
+            isolate() do
+                mktempdir() do tmp
+                    @testset "default branch changed after caching the clone" begin
+                        pkg_path = joinpath(tmp, "DefaultBranchPkg")
+                        pkg_uuid = UUID("6c1b3f0e-8e0a-4f7b-9d6e-3a4f5b6c7d81")
+                        mkpath(joinpath(pkg_path, "src"))
+                        write(
+                            joinpath(pkg_path, "Project.toml"), """
+                            name = "DefaultBranchPkg"
+                            uuid = "$(pkg_uuid)"
+                            version = "0.1.0"
+                            """
+                        )
+                        write(joinpath(pkg_path, "src", "DefaultBranchPkg.jl"), "module DefaultBranchPkg\nend\n")
+                        git_init_and_commit(pkg_path)
+                        old_branch = LibGit2.with(LibGit2.branch, LibGit2.GitRepo(pkg_path))
+                        Pkg.add(url = pkg_path)
+                        @test Pkg.dependencies()[pkg_uuid].git_revision == old_branch
+                        Pkg.rm("DefaultBranchPkg")
+                        # Rename the default branch and commit to it
+                        new_tree = LibGit2.with(LibGit2.GitRepo(pkg_path)) do repo
+                            head = LibGit2.GitHash(LibGit2.head(repo))
+                            LibGit2.with(LibGit2.create_branch(repo, "new-default", LibGit2.GitCommit(repo, head))) do ref
+                                LibGit2.head!(repo, ref)
+                            end
+                            LibGit2.with(LibGit2.delete_branch, LibGit2.lookup_branch(repo, old_branch))
+                            write(joinpath(pkg_path, "src", "DefaultBranchPkg.jl"), "module DefaultBranchPkg\nconst NEW = true\nend\n")
+                            LibGit2.add!(repo, "*")
+                            commit = LibGit2.commit(repo, "on the new default branch"; author = TEST_SIG, committer = TEST_SIG)
+                            string(LibGit2.GitHash(LibGit2.peel(LibGit2.GitTree, LibGit2.GitObject(repo, commit))))
+                        end
+                        Pkg.add(url = pkg_path)
+                        info = Pkg.dependencies()[pkg_uuid]
+                        @test info.git_revision == "new-default"
+                        @test string(info.tree_hash) == new_tree
+                        Pkg.rm("DefaultBranchPkg")
+                    end
+                end
+            end
         end
     end
 end
