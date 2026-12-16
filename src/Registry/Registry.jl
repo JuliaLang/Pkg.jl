@@ -93,6 +93,7 @@ const DEFAULT_REGISTRIES =
 ]
 
 function pkg_server_registry_info()
+    Pkg.OFFLINE_MODE[] && return nothing
     registry_info = Dict{UUID, Base.SHA1}()
     server = pkg_server()
     server === nothing && return nothing
@@ -697,7 +698,7 @@ function status(io::IO = stderr_f())
         println(io, "  (no registries found)")
     else
         registry_update_log = get_registry_update_log()
-        server_registry_info = Pkg.OFFLINE_MODE[] ? nothing : pkg_server_registry_info()
+        server_registry_info = pkg_server_registry_info()
         flavor = get(ENV, "JULIA_PKG_SERVER_REGISTRY_PREFERENCE", "")
         for reg in regs
             printstyled(io, " [$(string(reg.uuid)[1:8])]"; color = :light_black)
