@@ -78,6 +78,8 @@ struct PkgError <: Exception
 end
 pkgerror(msg::String...) = throw(PkgError(join(msg)))
 Base.showerror(io::IO, err::PkgError) = print(io, err.msg)
+# A `PkgError` is a user-facing error, a backtrace into Pkg internals adds nothing to its message
+Base.showerror(io::IO, err::PkgError, bt; backtrace = true) = showerror(io, err)
 
 ###############
 # PackageSpec #

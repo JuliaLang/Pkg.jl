@@ -271,6 +271,15 @@ end
     err = Pkg.Types.PkgError("foobar")
     @test occursin("Pkg.Types.PkgError(\"foobar\")", sprint(show, err))
     @test sprint(showerror, err) == "foobar"
+    # Don't show a backtrace into Pkg internals (#3482)
+    err, bt = try
+        Pkg.Types.pkgerror("foobar")
+    catch err
+        err, catch_backtrace()
+    end
+    @test !isempty(bt)
+    @test sprint(showerror, err, bt) == "foobar"
+    @test sprint(Base.display_error, err, bt) == "ERROR: foobar\n"
 end
 
 @testset "range_compressed_versionspec" begin
