@@ -670,4 +670,23 @@ end
     end
 end
 
+@testset "resolve in a workspace root shows the changes to the shared manifest (#4221)" begin
+    isolate(loaded_depot = true) do
+        mktempdir() do ws
+            write(joinpath(ws, "Project.toml"), "[workspace]\nprojects = [\"docs\"]\n")
+            mkpath(joinpath(ws, "docs"))
+            write(joinpath(ws, "docs", "Project.toml"), "[deps]\nExample = \"7876af07-990d-54b4-ab0e-23690620f79a\"\n")
+            Pkg.activate(ws)
+            io = IOBuffer()
+            Pkg.resolve(; io)
+            str = String(take!(io))
+            @test occursin(r"No packages added to or removed from `.+Project\.toml`", str)
+            @test occursin(r"Updating `.+Manifest\.toml`", str)
+            @test occursin(r"\+ Example v", str)
+            Pkg.resolve(; io)
+            @test occursin(r"No packages added to or removed from `.+Manifest\.toml`", String(take!(io)))
+        end
+    end
+end
+
 end # module
