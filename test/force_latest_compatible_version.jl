@@ -91,6 +91,58 @@ end
         end
     end
 
+    # Dependencies without a registered version in their compat range, such as
+    # unregistered ones, are left as they are instead of erroring (#3684)
+    @testset "dependencies without compatible registered versions" begin
+        mktempdir() do dir
+            uuid = Base.UUID("36840a5a-6b1e-4b8a-9b0e-7d3c3c1d3684")
+            unregistered_uuid = Base.UUID("36840a5b-6b1e-4b8a-9b0e-7d3c3c1d3684")
+            registry = joinpath(dir, "Registry")
+            mkpath(joinpath(registry, "SomePkg"))
+            write(
+                joinpath(registry, "Registry.toml"), """
+                name = "UnregisteredDepRegistry"
+                uuid = "3684c0a5-6b1e-4b8a-9b0e-7d3c3c1d3684"
+                [packages]
+                $uuid = { name = "SomePkg", path = "SomePkg" }
+                """
+            )
+            write(joinpath(registry, "SomePkg", "Package.toml"), "name = \"SomePkg\"\nuuid = \"$uuid\"\nrepo = \"https://example.com/SomePkg.jl.git\"\n")
+            write(
+                joinpath(registry, "SomePkg", "Versions.toml"), """
+                ["0.1.0"]
+                git-tree-sha1 = "0000000000000000000000000000000000000001"
+                """
+            )
+            project_file = joinpath(dir, "Project.toml")
+            write(
+                project_file, """
+                [deps]
+                SomePkg = "$uuid"
+                Unregistered = "$unregistered_uuid"
+
+                [compat]
+                SomePkg = "0.2"
+                Unregistered = "1"
+                """
+            )
+            ctx = Pkg.Types.Context(;
+                env = Pkg.Types.EnvCache(project_file),
+                registries = [Pkg.Registry.RegistryInstance(registry)],
+            )
+            compat = ctx.env.project.compat
+            @test Pkg.Operations.get_latest_compatible_version(ctx, unregistered_uuid, compat["Unregistered"].val) === nothing
+            @test Pkg.Operations.get_latest_compatible_version(ctx, uuid, compat["SomePkg"].val) === nothing
+            for (name, dep_uuid, spec) in (("Unregistered", unregistered_uuid, "1"), ("SomePkg", uuid, "0.2"))
+                @test_logs (:warn, r"no registered version compatible") Pkg.Operations.apply_force_latest_compatible_version!(
+                    ctx, (; name, uuid = dep_uuid)
+                )
+                @test compat[name].str == spec
+                @test compat[name].val == Pkg.Types.semver_spec(spec)
+            end
+        end
+    end
+
     @testset "`force_latest_compatible_version` kwarg to `Pkg.test`" begin
         @testset "OldOnly1: `SomePkg = \"=0.1.0\"`" begin
             mktempdir() do tmp_dir
