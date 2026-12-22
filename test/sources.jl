@@ -162,7 +162,8 @@ temp_pkg_dir() do project_path
         mktempdir() do tmp
             cd(tmp) do
                 base64_uuid = UUID("2a0f44e3-6c83-55bd-87e4-b1978d98bd5f")
-                cp(joinpath(Sys.STDLIB, "Base64"), "Base64")
+                # in a Julia source build the stdlib is a symlink into the source tree
+                cp(joinpath(Sys.STDLIB, "Base64"), "Base64"; follow_symlinks = true)
                 chmod("Base64", 0o755; recursive = true)
                 git_init_and_commit("Base64")
                 write(
