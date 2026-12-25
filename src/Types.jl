@@ -1121,20 +1121,30 @@ function set_repo_source_from_registry!(ctx, pkg)
         registry_resolve!(ctx.registries, pkg)
     end
     ensure_resolved(ctx, ctx.env.manifest, [pkg]; registry = true)
-    # We might have been given a name / uuid combo that does not have an entry in the registry
+    # We might have been given a name / uuid combo that does not have an entry in the registry.
+    # If several registries have the package, use the repo with the latest version (#2525).
+    latest_info, latest_version = nothing, typemin(VersionNumber)
     for reg in ctx.registries
         regpkg = get(reg, pkg.uuid, nothing)
         regpkg === nothing && continue
         info = Pkg.Registry.registry_info(reg, regpkg)
-        url = info.repo
-        url === nothing && continue
-        pkg.repo.source = url
-        if info.subdir !== nothing
-            pkg.repo.subdir = info.subdir
+        info.repo === nothing && continue
+        version = maximum(
+            (v for (v, vinfo) in info.version_info if !vinfo.yanked);
+            init = typemin(VersionNumber)
+        )
+        if latest_info === nothing || version > latest_version
+            latest_info, latest_version = info, version
         end
-        return
     end
-    pkgerror("Repository for package with UUID `$(pkg.uuid)` could not be found in a registry.")
+    if latest_info === nothing
+        pkgerror("Repository for package with UUID `$(pkg.uuid)` could not be found in a registry.")
+    end
+    pkg.repo.source = latest_info.repo
+    if latest_info.subdir !== nothing
+        pkg.repo.subdir = latest_info.subdir
+    end
+    return
 end
 
 
