@@ -1004,7 +1004,9 @@ function handle_repo_develop!(ctx::Context, pkg::PackageSpec, shared::Bool)
                 pkgerror("Dev path `$(dev_path)` does not exist.")
             end
         end
-        if isdir(dev_path)
+        # A name-derived dev directory may be a monorepo checkout rather than a package.
+        # If it has no project file, look up the repository and subdir before reusing it.
+        if isdir(dev_path) && (is_local_path || projectfile_path(dev_path; strict = true) !== nothing)
             resolve_projectfile!(pkg, dev_path)
             error_if_in_sysimage(pkg)
             if is_local_path
@@ -1066,6 +1068,11 @@ function handle_repo_develop!(ctx::Context, pkg::PackageSpec, shared::Bool)
         dev_path = devpath(ctx.env, pkg.name, shared)
     end
     if isdir(dev_path)
+        existing_path = pkg.repo.subdir === nothing ? dev_path : joinpath(dev_path, pkg.repo.subdir)
+        projectfile_path(existing_path; strict = true) === nothing && pkgerror(
+            "could not find project file (Project.toml or JuliaProject.toml) for package `$(pkg.name)` in the existing path `$(existing_path)`"
+        )
+        resolve_projectfile!(pkg, existing_path)
         println(ctx.io, "Path `$(dev_path)` exists and looks like the correct repo. Using existing path.")
         new = false
     else
