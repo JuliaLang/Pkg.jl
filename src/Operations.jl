@@ -1674,13 +1674,14 @@ function get_archive_url_for_version(url::String, ref)
     return nothing
 end
 
-# Returns if archive successfully installed
+# Returns if archive successfully installed. Failed downloads are added to `errors`.
 function install_archive(
         urls::Vector{Pair{String, Bool}},
         hash::SHA1,
         version_path::String;
         name::Union{String, Nothing} = nothing,
-        io::IO = stderr_f()
+        io::IO = stderr_f(),
+        errors::Vector{Pair{String, Any}} = Pair{String, Any}[]
     )::Bool
     # Because we use `mv_temp_dir_retries` which uses `rename` not `mv` it can fail if the temp
     # files are on a different fs. So use a temp dir in the same depot dir as some systems might
@@ -1698,6 +1699,7 @@ function install_archive(
             PlatformEngines.download(url, path; verbose = false, io = io)
         catch e
             e isa InterruptException && rethrow()
+            push!(errors, url => e)
             url_success = false
         end
         url_success || continue
@@ -1740,6 +1742,12 @@ function install_archive(
     # Clean up and exit
     foreach(x -> Base.rm(x; force = true, recursive = true), tmp_objects)
     return url_success
+end
+
+function archive_errors_string(errors::Vector{Pair{String, Any}})
+    isempty(errors) && return ""
+    return "\nArchive downloads attempted:" *
+        join("\n- $(url)\n    Error: $(sprint(showerror, err))" for (url, err) in errors)
 end
 
 const refspecs = ["+refs/*:refs/cache/*"]
@@ -2436,6 +2444,8 @@ function download_source(
     ########################################
 
     missed_packages = eltype(pkgs_to_install)[]
+    # Falling back to git is quiet, so these are reported if that fails as well
+    archive_errors = Dict{UUID, Vector{Pair{String, Any}}}()
     widths = [textwidth(pkg.name) for (pkg, _) in pkgs_to_install]
     max_name = maximum(widths; init = 0)
 
@@ -2479,12 +2489,13 @@ function download_source(
                             url !== nothing && push!(archive_urls, url => false)
                         end
                         try
-                            success = install_archive(archive_urls, pkg.tree_hash, path; name = pkg.name, io = ctx.io)
+                            errors = archive_errors[pkg.uuid] = Pair{String, Any}[]
+                            success = install_archive(archive_urls, pkg.tree_hash, path; name = pkg.name, io = ctx.io, errors)
                             if success && readonly
                                 set_readonly(path) # In add mode, files should be read-only
                             end
                             if ctx.use_only_tarballs_for_downloads && !success
-                                pkgerror("failed to get tarball from $(urls)")
+                                pkgerror("failed to get tarball from $(urls)", archive_errors_string(errors))
                             end
                             put!(results, (pkg, success, (urls, path)))
                         catch err
@@ -2545,7 +2556,13 @@ function download_source(
     for (pkg, urls, path) in missed_packages
         FileWatching.mkpidlock(path * ".pid", stale_age = pidfile_stale_age) do
             ispath(path) && return
-            install_git(ctx.io, pkg.uuid, pkg.name, pkg.tree_hash, urls, path)
+            try
+                install_git(ctx.io, pkg.uuid, pkg.name, pkg.tree_hash, urls, path)
+            catch err
+                errors = get(archive_errors, pkg.uuid, Pair{String, Any}[])
+                (err isa InterruptException || isempty(errors)) && rethrow()
+                pkgerror("Error when installing package $(pkg.name):\n", sprint(showerror, err), archive_errors_string(errors))
+            end
             readonly && set_readonly(path)
             vstr = if pkg.version !== nothing
                 "v$(pkg.version)"
