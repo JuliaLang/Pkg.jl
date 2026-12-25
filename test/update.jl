@@ -1315,4 +1315,23 @@ end
     end
 end
 
+@testset "update of unregistered packages does not force a registry update (#3496)" begin
+    isolate() do
+        mktempdir() do tmp
+            path = copy_test_package(tmp, "SimplePackage")
+            Pkg.develop(path = path)
+            Pkg.add("Example")
+            Pkg.UPDATED_REGISTRY_THIS_SESSION[] = true
+            function updates_registry(args...)
+                Pkg.Registry.save_registry_update_log(Dict{String, Any}()) # no cooldown
+                return occursin("Updating registry", sprint(io -> Pkg.update(args...; io)))
+            end
+            @test !updates_registry("SimplePackage")
+            @test updates_registry("Example")
+            @test updates_registry(["SimplePackage", "Example"])
+            @test updates_registry()
+        end
+    end
+end
+
 end # module
