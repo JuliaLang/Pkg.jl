@@ -435,6 +435,11 @@ end
             @test Pkg.dependencies()[package_uuid].source == joinpath(dev_path, "julia")
             @test Pkg.dependencies()[DEP.uuid].source == joinpath(dev_path, "dependencies", "Dep")
             @test_throws "could not find project file" Pkg.develop(path = dev_path)
+
+            # An existing directory without the package is not reused
+            Pkg.rm("Package")
+            Base.rm(joinpath(dev_path, "julia"); recursive = true)
+            @test_throws "could not find project file" Pkg.develop("Package"; shared = false)
         end
     end
 end

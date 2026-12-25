@@ -38,6 +38,10 @@ simple_package_uuid = UUID("fc6b7c0f-8a2f-4256-bbf4-8c72c30df5be")
         ) Pkg.develop(name = "Example", rev = "master")
         # Adding an unregistered package by name.
         @test_throws PkgError Pkg.develop("ThisIsHopefullyRandom012856014925701382")
+        # An existing directory that is not the package.
+        mkpath(joinpath(Pkg.devdir(), "Example"))
+        @test_throws "could not find project file" Pkg.develop("Example")
+        rm(joinpath(Pkg.devdir(), "Example"))
         # A standard library that is not in a registry (#4074)
         @test_throws r"Test \(a standard library that is not in a registry, so it has to be given by path or URL\)$" Pkg.develop("Test")
         # Wrong UUID

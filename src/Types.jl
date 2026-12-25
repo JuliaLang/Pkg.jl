@@ -1031,6 +1031,11 @@ function handle_repo_develop!(ctx::Context, pkg::PackageSpec, shared::Bool)
         dev_path = devpath(ctx.env, pkg.name, shared)
     end
     if isdir(dev_path)
+        existing_path = pkg.repo.subdir === nothing ? dev_path : joinpath(dev_path, pkg.repo.subdir)
+        projectfile_path(existing_path; strict = true) === nothing && pkgerror(
+            "could not find project file (Project.toml or JuliaProject.toml) for package `$(pkg.name)` in the existing path `$(existing_path)`"
+        )
+        resolve_projectfile!(pkg, existing_path)
         println(ctx.io, "Path `$(dev_path)` exists and looks like the correct repo. Using existing path.")
         new = false
     else
