@@ -263,9 +263,14 @@ struct AppInfo
     julia_command::Union{String, Nothing}
     submodule::Union{String, Nothing}
     julia_flags::Vector{String}
+    # Directory (relative to the package) of the project the app runs in,
+    # `nothing` for the package itself
+    project::Union{String, Nothing}
     other::Dict{String, Any}
 end
-Base.copy(a::AppInfo) = AppInfo(a.name, a.julia_command, a.submodule, copy(a.julia_flags), deepcopy_toml(a.other))
+AppInfo(name, julia_command, submodule, julia_flags, other::Dict{String, Any}) =
+    AppInfo(name, julia_command, submodule, julia_flags, nothing, other)
+Base.copy(a::AppInfo) = AppInfo(a.name, a.julia_command, a.submodule, copy(a.julia_flags), a.project, deepcopy_toml(a.other))
 
 # Copy a dictionary along with its values
 copy_values(d::Dict{K, V}) where {K, V} = Dict{K, V}(k => copy(v) for (k, v) in d)
