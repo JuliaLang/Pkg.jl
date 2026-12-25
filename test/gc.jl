@@ -100,6 +100,53 @@ end
     end
 end
 
+@testset "Pkg.gc keeps artifacts of environments missing from the artifact usage log (#3717)" begin
+    temp_pkg_dir() do root
+        # Write an `Artifacts.toml` in `dir` with an installed artifact
+        function add_artifact(dir)
+            hash = Pkg.Artifacts.create_artifact(path -> write(joinpath(path, "name"), basename(dir)))
+            Pkg.Artifacts.bind_artifact!(
+                joinpath(dir, "Artifacts.toml"), "data", hash;
+                download_info = [("file:///unused", "0"^64)]
+            )
+            return hash
+        end
+        function make_package(name, uuid)
+            dir = joinpath(root, name)
+            mkpath(joinpath(dir, "src"))
+            write(joinpath(dir, "Project.toml"), "name = \"$name\"\nuuid = \"$uuid\"\nversion = \"0.1.0\"\n")
+            write(joinpath(dir, "src", "$name.jl"), "module $name\nend\n")
+            return dir, add_artifact(dir)
+        end
+        added, added_hash = make_package("AddedPkg", "0d5a7c2e-3b1f-4a52-8a7e-6f3f0f0c1a01")
+        git_init_and_commit(added)
+        developed, developed_hash = make_package("DevelopedPkg", "0d5a7c2e-3b1f-4a52-8a7e-6f3f0f0c1a02")
+
+        env = mkpath(joinpath(root, "env"))
+        member = mkpath(joinpath(env, "member"))
+        write(joinpath(env, "Project.toml"), "[workspace]\nprojects = [\"member\"]\n")
+        write(joinpath(member, "Project.toml"), "")
+        env_hash, member_hash = add_artifact(env), add_artifact(member)
+        hashes = [added_hash, developed_hash, env_hash, member_hash]
+
+        Pkg.activate(env)
+        Pkg.add(path = added)
+        Pkg.develop(path = developed)
+        rm(Pkg.logdir(); recursive = true)
+        Pkg.instantiate()
+        # An incomplete entry in a package being worked on does not matter
+        open(io -> println(io, "\n[incomplete]"), joinpath(developed, "Artifacts.toml"), "a")
+        @test_logs (:warn, r"Ignoring the entry `incomplete`") match_mode = :any Pkg.gc()
+        @test all(Pkg.Artifacts.artifact_exists, hashes)
+
+        # Artifacts of packages that are no longer used are still deleted
+        Pkg.rm(["AddedPkg", "DevelopedPkg"])
+        rm(Pkg.logdir(); recursive = true, force = true)
+        Pkg.gc()
+        @test map(Pkg.Artifacts.artifact_exists, hashes) == [false, false, true, true]
+    end
+end
+
 @testset "Pkg.gc: precompilation cache files that can never be loaded" begin
     temp_pkg_dir() do project_path
         CC = Pkg.CompiledCaches

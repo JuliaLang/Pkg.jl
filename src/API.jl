@@ -19,7 +19,7 @@ using ..Types, ..TOML
 using ..Types: VersionTypes
 using Base.BinaryPlatforms
 import ..stderr_f, ..stdout_f
-using ..Artifacts: artifact_paths
+using ..Artifacts: artifact_paths, artifact_names
 using ..MiniProgressBars
 import ..Resolve: ResolverError, ResolverTimeoutError
 
@@ -883,6 +883,8 @@ function gc(ctx::Context = Context(); collect_delay::Union{Period, Nothing} = no
         end
     end
 
+    # The active environment is in use even if the logs, which may have been deleted, do not say so
+    push!(all_manifest_tomls, env.manifest_file)
     all_manifest_tomls = Set(filter(Pkg.isfile_nothrow, all_manifest_tomls))
     all_artifact_tomls = Set(filter(Pkg.isfile_nothrow, all_artifact_tomls))
     all_scratch_dirs = Set(filter(Pkg.isdir_nothrow, all_scratch_dirs))
@@ -965,8 +967,36 @@ function gc(ctx::Context = Context(); collect_delay::Union{Period, Nothing} = no
         end
 
         # Collect the locations of every package referred to in this manifest
-        pkg_dir(uuid, entry) = Operations.find_installed(entry.name, uuid, entry.tree_hash)
-        return [pkg_dir(u, e) for (u, e) in manifest if e.tree_hash !== nothing]
+        dirs = String[]
+        for (uuid, entry) in manifest
+            if entry.tree_hash !== nothing
+                push!(dirs, Operations.find_installed(entry.name, uuid, entry.tree_hash))
+            elseif entry.path !== nothing
+                push!(dirs, normpath(joinpath(dirname(path), entry.path)))
+            end
+        end
+        return dirs
+    end
+
+    # The directories of the project next to this manifest and of its workspace members
+    function manifest_project_dirs(path)
+        dirs = String[]
+        queue = [dirname(path)]
+        while !isempty(queue)
+            dir = pop!(queue)
+            dir in dirs && continue
+            push!(dirs, dir)
+            project_file = Base.locate_project_file(dir)
+            project_file isa String || continue
+            members = try
+                get(read_project(project_file).workspace, "projects", String[])
+            catch e
+                @debug "Failed to read the workspace projects of $project_file" exception = e
+                continue
+            end
+            append!(queue, [abspath(dir, member) for member in members])
+        end
+        return dirs
     end
 
     # TODO: Merge with function above to not read manifest twice?
@@ -1009,15 +1039,14 @@ function gc(ctx::Context = Context(); collect_delay::Union{Period, Nothing} = no
         end
 
         artifact_path_list = String[]
-        getpaths(meta::Dict{String, Any}) = artifact_paths(SHA1(hex2bytes(meta["git-tree-sha1"]::String)))
-        for entry in values(artifact_dict)
-            if entry isa Vector
-                for platform_meta in entry
-                    append!(artifact_path_list, getpaths(platform_meta::Dict{String, Any}))
-                end
-            else
-                append!(artifact_path_list, getpaths(entry::Dict{String, Any}))
+        for (name, entry) in artifact_dict, meta in (entry isa Vector ? entry : (entry,))
+            hash = meta isa Dict{String, Any} ? get(meta, "git-tree-sha1", nothing) : nothing
+            sha = hash isa String ? tryparse(SHA1, hash) : nothing
+            if sha === nothing
+                @warn "Ignoring the entry `$name` without a valid `git-tree-sha1` in the artifacts file at $path"
+                continue
             end
+            append!(artifact_path_list, artifact_paths(sha))
         end
         return artifact_path_list
     end
@@ -1081,11 +1110,22 @@ function gc(ctx::Context = Context(); collect_delay::Union{Period, Nothing} = no
     )
 
 
-    # Next, do the same for artifacts.
+    # Next, do the same for artifacts. The usage log is not complete, e.g. `instantiate` does not
+    # write to it when everything is installed, so also look in what the manifests refer to.
+    used_artifact_tomls = copy(all_artifact_tomls)
+    for dir in union(packages_to_keep, (manifest_project_dirs(path) for path in all_manifest_tomls)...)
+        for name in artifact_names
+            artifacts_toml = joinpath(dir, name)
+            if Pkg.isfile_nothrow(artifacts_toml)
+                push!(used_artifact_tomls, artifacts_toml)
+                break
+            end
+        end
+    end
     # printpkgstyle(ctx.io, :Active, "artifacts:")
     artifacts_to_keep = mark(
         x -> process_artifacts_toml(x, String[]),
-        all_artifact_tomls, ctx; verbose = verbose, file_str = "artifact files"
+        used_artifact_tomls, ctx; verbose = verbose, file_str = "artifact files"
     )
     repos_to_keep = mark(process_manifest_repos, all_manifest_tomls, ctx; do_print = false)
     # printpkgstyle(ctx.io, :Active, "scratchspaces:")
