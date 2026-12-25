@@ -1316,17 +1316,17 @@ end
 end
 
 @testset "update of unregistered packages does not force a registry update (#3496)" begin
-    isolate(loaded_depot = true) do
+    isolate() do
         mktempdir() do tmp
             path = copy_test_package(tmp, "SimplePackage")
             Pkg.develop(path = path)
             Pkg.add("Example")
-            manifest = Pkg.Types.Context().env.manifest
-            all_unregistered(names...) = Pkg.Operations.all_tracking_path_or_repo(manifest, [Pkg.PackageSpec(name = n, uuid = only(u for (u, e) in manifest if e.name == n)) for n in names])
-            @test all_unregistered("SimplePackage")
-            @test !all_unregistered("Example")
-            @test !all_unregistered("SimplePackage", "Example")
-            @test !Pkg.Operations.all_tracking_path_or_repo(manifest, Pkg.PackageSpec[])
+            Pkg.UPDATED_REGISTRY_THIS_SESSION[] = true
+            updates_registry(args...) = occursin("Updating registry", sprint(io -> Pkg.update(args...; io)))
+            @test !updates_registry("SimplePackage")
+            @test updates_registry("Example")
+            @test updates_registry(["SimplePackage", "Example"])
+            @test updates_registry()
         end
     end
 end
