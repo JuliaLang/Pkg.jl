@@ -3613,16 +3613,37 @@ function up_resolve!(
     return new_git
 end
 
-# Registry weak dependencies conservatively identify possible extensions.
-function pkg_may_have_extensions(registries::Vector{Registry.RegistryInstance}, pkg::PackageSpec)
-    pkg.version isa VersionNumber || return true
+function is_registered_weak_dep(registries::Vector{Registry.RegistryInstance}, entry::PackageEntry, dep::UUID)
+    entry.version isa VersionNumber || return false
     for reg in registries
-        reg_pkg = get(reg, pkg.uuid, nothing)
-        isnothing(reg_pkg) && continue
+        reg_pkg = get(reg, entry.uuid, nothing)
+        reg_pkg === nothing && continue
         info = Registry.registry_info(reg, reg_pkg)
-        any(((vr, wd),) -> pkg.version ∈ vr && !isempty(wd), info.weak_deps) && return true
+        haskey(info.version_info, entry.version) || continue
+        Registry.is_weak_dep(info.weak_deps, entry.version, dep) && return true
     end
     return false
+end
+
+# The manifest entries that are loadable from the active project. The `deps` of an entry include
+# its weak dependencies until its project file has been read; `skip_registered_weak` leaves those
+# out based on the registry.
+function loadable_entries(ctx::Context; skip_registered_weak::Bool = false)
+    manifest = ctx.env.manifest
+    loadable = Set{UUID}(values(ctx.env.project.deps))
+    queue = collect(loadable)
+    while !isempty(queue)
+        entry = manifest_info(manifest, pop!(queue))
+        entry === nothing && continue
+        for dep in values(entry.deps)
+            dep in loadable && continue
+            skip_registered_weak && tracking_registered_version(entry, ctx.julia_version) &&
+                is_registered_weak_dep(ctx.registries, entry, dep) && continue
+            push!(loadable, dep)
+            push!(queue, dep)
+        end
+    end
+    return [entry for (uuid, entry) in manifest if uuid in loadable]
 end
 
 function up(
@@ -3638,18 +3659,14 @@ function up(
         new_apply = Set{UUID}()
         lazy_fixups_from_projectfile!(ctx)
     elseif download_loadable_only
-        loadable_uuids = Set{UUID}(pkg.uuid for pkg in load_all_deps_loadable(ctx.env))
-        manifest_pkgs = load_all_deps(ctx.env)
-        source_pkgs = filter(manifest_pkgs) do pkg
-            pkg.uuid in loadable_uuids && return true
-            is_tracking_registry(pkg) || return true
-            return pkg_may_have_extensions(ctx.registries, pkg)
-        end
-        artifact_pkgs = filter(pkg -> pkg.uuid in loadable_uuids, manifest_pkgs)
-        downloaded = download_source(ctx, source_pkgs)
-        new_apply = intersect(downloaded, loadable_uuids)
-        fixups_from_projectfile!(ctx)
-        download_artifacts(ctx, artifact_pkgs; julia_version = ctx.julia_version)
+        fixups_from_projectfile!(ctx) # for the sources that are already there
+        new_apply = download_source(ctx, loadable_entries(ctx; skip_registered_weak = true))
+        # The manifest covers the whole workspace, so the remaining packages still need their
+        # project files read. Their sources are not kept.
+        lazy_fixups_from_projectfile!(ctx)
+        pkgs = loadable_entries(ctx)
+        union!(new_apply, download_source(ctx, pkgs))
+        download_artifacts(ctx, pkgs; julia_version = ctx.julia_version)
     else
         new_apply = download_source(ctx)
         fixups_from_projectfile!(ctx)

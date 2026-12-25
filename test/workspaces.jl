@@ -493,7 +493,44 @@ end
                     manifest = Pkg.Types.read_manifest("Manifest.toml")
                     @test haskey(manifest.deps, example_uuid)
                     @test haskey(manifest.deps, crayons_uuid)
+
+                    # What is recorded does not depend on what was installed
+                    member_manifest = read("Manifest.toml", String)
+                    rm("Manifest.toml")
+                    Pkg.instantiate(workspace = true)
+                    @test isdir(joinpath(packages_dir, "Crayons"))
+                    @test read("Manifest.toml", String) == member_manifest
                 end
+            end
+        end
+    end
+end
+
+@testset "instantiating a workspace project skips weak dependencies needed elsewhere" begin
+    isolate() do
+        mktempdir() do dir
+            # InverseFunctions is a weak dependency of LogExpFunctions
+            mkdir(joinpath(dir, "member"))
+            write(
+                joinpath(dir, "Project.toml"), """
+                [deps]
+                InverseFunctions = "3587e190-3f89-42d0-90ee-14403ec27112"
+                [workspace]
+                projects = ["member"]
+                """
+            )
+            write(
+                joinpath(dir, "member", "Project.toml"), """
+                [deps]
+                LogExpFunctions = "2ab3a3ac-af41-5b50-aa03-7779005ae688"
+                """
+            )
+            with_pkg_env(joinpath(dir, "member")) do
+                Pkg.instantiate()
+                packages_dir = joinpath(first(Pkg.depots()), "packages")
+                @test isdir(joinpath(packages_dir, "LogExpFunctions"))
+                @test !isdir(joinpath(packages_dir, "InverseFunctions"))
+                @test Pkg.Operations.is_instantiated(Pkg.Types.EnvCache())
             end
         end
     end
