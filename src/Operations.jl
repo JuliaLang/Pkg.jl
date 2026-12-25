@@ -3092,9 +3092,14 @@ end
 # A manifest records a stdlib without a tree hash. Error if such an entry is no longer a stdlib
 # and something loads it through the manifest. A bundled stdlib only loads its current deps,
 # so stale deps recorded for one are ignored.
-function check_former_stdlibs(env::EnvCache, pkgs::Vector{PackageSpec}, julia_version)
+function check_former_stdlibs(env::EnvCache, pkgs::Vector{PackageSpec}, julia_version; workspace::Bool = false)
     from_manifest(entry) = entry.tree_hash !== nothing || entry.path !== nothing || entry.repo.source !== nothing
     used = Set{UUID}(values(env.project.deps))
+    if workspace
+        for project in values(env.workspace)
+            union!(used, values(project.deps))
+        end
+    end
     for pkg in pkgs
         entry = manifest_info(env.manifest, pkg.uuid)
         entry !== nothing && from_manifest(entry) && union!(used, values(entry.deps))

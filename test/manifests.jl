@@ -477,6 +477,20 @@ end
                 @test Pkg.Types.Context().env.manifest[jllwrappers].tree_hash !== nothing
             end
         end
+        @testset "errors for a dependency of another project in the workspace" begin
+            isolate(loaded_depot = true) do
+                mktempdir() do dir
+                    write(joinpath(dir, "Project.toml"), "[workspace]\nprojects = [\"docs\"]\n")
+                    write(joinpath(mkpath(joinpath(dir, "docs")), "Project.toml"), "")
+                    Pkg.activate(joinpath(dir, "docs"))
+                    Pkg.add(name = "JLLWrappers", version = "1.7.0")
+                    record_as_stdlib!(joinpath(dir, "Manifest.toml"))
+                    Pkg.activate(dir)
+                    Pkg.instantiate(; update_registry = false)
+                    @test_throws r"JLLWrappers.*no longer ships" Pkg.instantiate(; update_registry = false, workspace = true)
+                end
+            end
+        end
         @testset "is ignored if only the recorded deps of a stdlib lead to it" begin
             # e.g. `MbedTLS_jll`, recorded as a dep of `LibCURL_jll` by Julia versions before 1.12
             isolate(loaded_depot = true) do
