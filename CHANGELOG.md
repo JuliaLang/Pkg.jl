@@ -1,6 +1,8 @@
 Pkg v1.14 Release Notes
 =======================
 
+- `Pkg.add` now accepts the number of a pull request as the revision, as in `pkg> add Example#123`, when the
+  repository has no branch, tag or commit with that name. It is recorded as `pull/123/head`. ([#3187])
 - `Pkg.status` now displays a `○` indicator for packages that are not yet precompiled, helping users identify which
   packages will require precompilation on first load. ([#4415])
 - `Pkg.status(outdated = true)` (`pkg> status --outdated`) now resolves what an update would do: `⌃` marks the
@@ -307,3 +309,4 @@ Pkg v1.7 Release Notes
 [#4922]: https://github.com/JuliaLang/Pkg.jl/pull/4922
 [#4926]: https://github.com/JuliaLang/Pkg.jl/pull/4926
 [#4415]: https://github.com/JuliaLang/Pkg.jl/pull/4415
+[#3187]: https://github.com/JuliaLang/Pkg.jl/issues/3187
