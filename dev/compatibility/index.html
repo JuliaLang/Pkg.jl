@@ -38,8 +38,7 @@ PkgC = &quot;~1&quot;     # [1.0.0, 2.0.0)
 PkgD = &quot;~0.2.3&quot; # [0.2.3, 0.3.0)
 PkgE = &quot;~0.0.3&quot; # [0.0.3, 0.1.0)
 PkgF = &quot;~0.0&quot;   # [0.0.0, 0.1.0)
-PkgG = &quot;~0&quot;     # [0.0.0, 1.0.0)</code></pre><p>For versions with a major version of 0, the tilde and caret specifiers are equivalent, except for <code>0.0.z</code>:
-<code>~0.0.3</code> allows <code>0.0.4</code> while <code>^0.0.3</code> does not.</p><h3 id="Equality-specifier"><a class="docs-heading-anchor" href="#Equality-specifier">Equality specifier</a><a id="Equality-specifier-1"></a><a class="docs-heading-anchor-permalink" href="#Equality-specifier" title="Permalink"></a></h3><p>Equality can be used to specify exact versions:</p><pre><code class="language-toml hljs">[compat]
+PkgG = &quot;~0&quot;     # [0.0.0, 1.0.0)</code></pre><p>For all versions with a major version of 0 the tilde and caret specifiers are equivalent.</p><h3 id="Equality-specifier"><a class="docs-heading-anchor" href="#Equality-specifier">Equality specifier</a><a id="Equality-specifier-1"></a><a class="docs-heading-anchor-permalink" href="#Equality-specifier" title="Permalink"></a></h3><p>Equality can be used to specify exact versions:</p><pre><code class="language-toml hljs">[compat]
 PkgA = &quot;=1.2.3&quot;           # [1.2.3, 1.2.3]
 PkgA = &quot;=0.10.1, =0.10.3&quot; # 0.10.1 or 0.10.3</code></pre><h3 id="Inequality-specifiers"><a class="docs-heading-anchor" href="#Inequality-specifiers">Inequality specifiers</a><a id="Inequality-specifiers-1"></a><a class="docs-heading-anchor-permalink" href="#Inequality-specifiers" title="Permalink"></a></h3><p>Inequalities can also be used to specify version ranges:</p><pre><code class="language-toml hljs">[compat]
 PkgB = &quot;&gt;= 1.2.3&quot; # [1.2.3,  ∞)
