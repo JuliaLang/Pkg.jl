@@ -220,6 +220,32 @@ function check_workspace_sources(env::EnvCache)
     return
 end
 
+# The `[sources]` entry for a dependency: the one of the active project or else the first one
+# of the other workspace projects, the same order as in `check_workspace_sources`. None for a
+# package that is itself a workspace project, since the workspace already locates it.
+function workspace_source(env::EnvCache, name::String, uuid::UUID)
+    projects = Iterators.flatten(((env.project_file => env.project,), env.workspace))
+    any(((_, project),) -> project.uuid == uuid, projects) && return nothing, GitRepo()
+    for (project_file, project) in projects
+        haskey(project.sources, name) && get(project.deps, name, nothing) == uuid || continue
+        return get_path_repo(project, project_file, env.manifest_file, name)
+    end
+    return nothing, GitRepo()
+end
+
+# A path in the `[sources]` of any workspace project takes precedence over the manifest, which
+# may be stale. Changed repo sources have to be fetched, which `up_resolve!` does.
+function apply_workspace_path_sources!(env::EnvCache, pkgs)
+    for pkg in pkgs
+        path, _ = workspace_source(env, pkg.name, pkg.uuid)
+        path === nothing && continue
+        pkg.path = path
+        pkg.repo = GitRepo()
+        pkg.tree_hash = nothing
+    end
+    return
+end
+
 function load_direct_deps(
         env::EnvCache, pkgs::Vector{PackageSpec} = PackageSpec[];
         preserve::PreserveLevel = PRESERVE_DIRECT
@@ -242,6 +268,8 @@ function load_direct_deps(
             merge_pkg_source!(deduped[idx], pkg) # conflicts are warned about in `check_workspace_sources`
         end
     end
+
+    apply_workspace_path_sources!(env, deduped)
 
     return vcat(pkgs, deduped)
 end
@@ -3166,7 +3194,9 @@ function targeted_resolve(
         diagnose_unsat::Bool = true
     )
     if preserve == PRESERVE_ALL || preserve == PRESERVE_ALL_INSTALLED
+        explicit_uuids = Set(pkg.uuid for pkg in pkgs)
         pkgs = load_all_deps(env, pkgs; preserve)
+        apply_workspace_path_sources!(env, Iterators.filter(pkg -> !(pkg.uuid in explicit_uuids), pkgs))
     else
         pkgs = load_direct_deps(env, pkgs; preserve)
     end
@@ -3453,9 +3483,9 @@ end
 function up_load_versions!(ctx::Context, pkg::PackageSpec, entry::PackageEntry, source_path, source_repo, level::UpgradeLevel; fetch_sources::Bool = true, fetched_branches::Set{Tuple{String, String}})
     # With [sources], `pkg` can have a path or repo here
     entry.version !== nothing || return false # no version to set
-    # `[sources]` are keyed by name, so the entry only applies to `pkg` if the project lists
+    # `[sources]` are keyed by name, so the entry only applies to `pkg` if a project lists
     # `pkg` under that name (a stale manifest may hold a different package with the same name)
-    source_applies = get(ctx.env.project.deps, pkg.name, nothing) == pkg.uuid
+    source_applies = workspace_source(ctx.env, pkg.name, pkg.uuid) == (source_path, source_repo)
     if fetch_sources && source_applies && source_path === nothing && pkg.path === nothing && source_repo.source !== nothing && !source_repo_matches_entry(source_repo, entry)
         # The `[sources]` entry was edited directly (e.g. a new `rev`) so the tree hash recorded
         # in the manifest is stale and the repo has to be re-resolved regardless of `level`, see #4157.
@@ -3591,6 +3621,13 @@ function up_resolve!(
     # set version constraints according to `level`
     for pkg in pkgs
         source_path, source_repo = get_path_repo(ctx.env.project, ctx.env.project_file, ctx.env.manifest_file, pkg.name)
+        # Another project of the workspace may declare the source. The active one comes first,
+        # also when `up Foo` has dropped its entry (it is written again from the manifest).
+        active_declares = any(p -> haskey(p.sources, pkg.name), (ctx.env.project, ctx.env.original_project))
+        if !active_declares && pkg.path === nothing && pkg.repo == GitRepo()
+            source_path, source_repo = workspace_source(ctx.env, pkg.name, pkg.uuid)
+            pkg.path = source_path
+        end
         entry = manifest_info(ctx.env.manifest, pkg.uuid)
         new = up_load_versions!(ctx, pkg, entry, source_path, source_repo, level; fetch_sources, fetched_branches)
         new && push!(new_git, pkg.uuid) #TODO put download + push! in utility function
