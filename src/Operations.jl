@@ -5083,7 +5083,13 @@ function path_deps_current(env::EnvCache)
         entry.path === nothing && continue
         project_file = projectfile_path(source_path(env.manifest_file, entry); strict = true)
         project_file === nothing && continue
-        project = read_project(project_file)
+        project = try
+            read_project(project_file)
+        catch err
+            # An invalid project file is reported by the operations that need to resolve
+            err isa PkgError || rethrow()
+            continue
+        end
         project.deps == entry.deps && project.weakdeps == entry.weakdeps || return false
         for (name, dep_uuid) in project.deps
             compat = get_compat_override_workspace(env, name)
