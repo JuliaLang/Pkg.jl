@@ -1254,6 +1254,58 @@ end
     end
 end
 
+@testset "artifacts overridden by package UUID are not installed (#2664)" begin
+    for use_selector in (false, true)
+        isolate() do
+            mktempdir() do tmp
+                overridden_hash, regular_hash = map(("overridden", "regular")) do name
+                    hash = create_artifact(dir -> write(joinpath(dir, "name"), name))
+                    remove_artifact(hash)
+                    hash
+                end
+                override_path = mkdir(joinpath(tmp, "override"))
+                uuid = "4a3c4d0f-5a1c-4d58-9f0c-0a2b6d1c7e55"
+                overrides_toml = joinpath(DEPOT_PATH[1], "artifacts", "Overrides.toml")
+                mkpath(dirname(overrides_toml))
+                write(overrides_toml, "[$uuid]\noverridden = $(repr(override_path))\n")
+
+                pkg_root = joinpath(tmp, "OverriddenArtifact")
+                mkpath(joinpath(pkg_root, "src"))
+                write(joinpath(pkg_root, "src", "OverriddenArtifact.jl"), "module OverriddenArtifact end\n")
+                write(
+                    joinpath(pkg_root, "Project.toml"),
+                    "name = \"OverriddenArtifact\"\nuuid = \"$uuid\"\nversion = \"0.1.0\"\n"
+                )
+                # The download source does not exist, so trying to install the artifact is an error
+                toml = joinpath(pkg_root, "Artifacts.toml")
+                bind_artifact!(toml, "overridden", overridden_hash; download_info = [("file:///unused", "0"^64)])
+                if use_selector
+                    mkpath(joinpath(pkg_root, ".pkg"))
+                    write(
+                        joinpath(pkg_root, ".pkg", "select_artifacts.jl"),
+                        "print(read(joinpath(dirname(@__DIR__), \"Artifacts.toml\"), String))\n"
+                    )
+                end
+
+                try
+                    Pkg.Artifacts.load_overrides(; force = true)
+                    Pkg.activate(joinpath(tmp, "env"))
+                    Pkg.develop(path = pkg_root)
+                    @test !isdir(joinpath(DEPOT_PATH[1], "artifacts", string(overridden_hash)))
+                    @test Pkg.Operations.is_instantiated(Pkg.Types.EnvCache())
+
+                    # Other artifacts of the package are still required
+                    bind_artifact!(toml, "regular", regular_hash; download_info = [("file:///unused", "0"^64)])
+                    @test !Pkg.Operations.is_instantiated(Pkg.Types.EnvCache())
+                finally
+                    # Drop the overrides of this depot, they are loaded again when needed
+                    Pkg.Artifacts.ARTIFACT_OVERRIDES[] = nothing
+                end
+            end
+        end
+    end
+end
+
 @testset "artifacts for non package project" begin
     temp_pkg_dir() do tmpdir
         artifacts_toml = joinpath(tmpdir, "Artifacts.toml")
