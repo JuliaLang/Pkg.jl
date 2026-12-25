@@ -499,6 +499,20 @@ end
             Pkg.activate(joinpath(tempdir, "AllowReresolveTest"))
             @test Pkg.test(; allow_reresolve = true) == nothing
 
+            # the output names the yanked version, both when it is replaced and when it is an error
+            yanked_warning = r"yanked from their registry and are not resolvable:\s+- Example \[7876af07\] 0\.5\.1"
+            rm(test_dir, force = true, recursive = true)
+            copy_test_package(tempdir, "AllowReresolveTest")
+            Pkg.activate(joinpath(tempdir, "AllowReresolveTest"))
+            iob = IOBuffer()
+            Pkg.test(; allow_reresolve = true, io = iob)
+            @test occursin(yanked_warning, String(take!(iob)))
+            rm(test_dir, force = true, recursive = true)
+            copy_test_package(tempdir, "AllowReresolveTest")
+            Pkg.activate(joinpath(tempdir, "AllowReresolveTest"))
+            @test_throws Pkg.Resolve.ResolverError Pkg.test(; allow_reresolve = false, io = iob)
+            @test occursin(yanked_warning, String(take!(iob)))
+
             # Test that allow_reresolve=false fails with the broken manifest
             rm(test_dir, force = true, recursive = true)
             copy_test_package(tempdir, "AllowReresolveTest")
@@ -537,6 +551,9 @@ end
 
                 @test occursin("The following package versions were yanked from their registry and are not resolvable:", error_output)
                 @test occursin("Mocking [78c3b35d] 0.7.4", error_output)
+
+                @test_throws Pkg.Resolve.ResolverError Pkg.resolve(; io = iob)
+                @test occursin("Mocking [78c3b35d] 0.7.4", String(take!(iob)))
             end
         end
     end

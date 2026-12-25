@@ -3176,6 +3176,18 @@ function targeted_resolve(
     return pkgs, deps_map
 end
 
+# Yanked versions in the manifest are a likely reason for a failure to resolve
+function warn_yanked_versions(io::IO, env::EnvCache, registries::Vector{Registry.RegistryInstance})
+    yanked = [entry for (_, entry) in env.manifest if is_tracking_registry(entry) && is_pkgversion_yanked(entry, registries)]
+    isempty(yanked) && return
+    sort!(yanked; by = entry -> entry.name)
+    indent = " "^(Pkg.pkgstyle_indent)
+    yanked_str = join(("$indent   - $(entry.name) [$(string(entry.uuid)[1:8])] $(entry.version)" for entry in yanked), "\n")
+    printpkgstyle(io, :Warning, """The following package versions were yanked from their registry and \
+    are not resolvable:\n$yanked_str""", color = Base.warn_color())
+    return
+end
+
 function _resolve(
         io::IO, env::EnvCache, registries::Vector{Registry.RegistryInstance},
         pkgs::Vector{PackageSpec}, preserve::PreserveLevel, julia_version;
@@ -3195,13 +3207,7 @@ function _resolve(
     catch err
 
         if err isa Resolve.ResolverError
-            yanked_pkgs = filter(pkg -> is_pkgversion_yanked(pkg, registries), load_all_deps(env))
-            if !isempty(yanked_pkgs)
-                indent = " "^(Pkg.pkgstyle_indent)
-                yanked_str = join(map(pkg -> indent * "   - " * err_rep(pkg, quotes = false) * " " * string(pkg.version), yanked_pkgs), "\n")
-                printpkgstyle(io, :Warning, """The following package versions were yanked from their registry and \
-                are not resolvable:\n$yanked_str""", color = Base.warn_color())
-            end
+            warn_yanked_versions(io, env, registries)
             if !isempty(env.project.deps) && is_default_env(env.project_file)
                 printpkgstyle(
                     io, :Tip, """The active environment is the default environment, shared by all your work. \
@@ -3621,7 +3627,12 @@ function up(
 
     requested_pkgs = pkgs
 
-    new_git = up_resolve!(ctx, pkgs, level; preserve)
+    new_git = try
+        up_resolve!(ctx, pkgs, level; preserve)
+    catch err
+        err isa Resolve.ResolverError && warn_yanked_versions(ctx.io, ctx.env, ctx.registries)
+        rethrow()
+    end
     if lazy
         new_apply = Set{UUID}()
         lazy_fixups_from_projectfile!(ctx)
@@ -3937,6 +3948,8 @@ function sandbox_with_temp_env(
             @debug "Using _parent_ dep graph"
         catch err # TODO
             err isa Resolve.ResolverError || rethrow()
+            # `Pkg.resolve` above prints to `devnull`
+            warn_yanked_versions(ctx.io, temp_ctx.env, temp_ctx.registries)
             allow_reresolve || rethrow()
             @debug err
             msg = string(
