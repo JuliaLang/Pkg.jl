@@ -634,6 +634,25 @@ end
                 @test Pkg.Types.Context().env.project.compat["Example"] == Pkg.Types.Compat(Pkg.Types.VersionSpec("0.3"), "0.3.0")
             end
         end
+        # but not for a package without a version, which has no valid compat entry
+        isolate(loaded_depot = true) do
+            mktempdir() do tempdir
+                host, dep = joinpath(tempdir, "Host"), joinpath(tempdir, "NoVersion")
+                Pkg.generate(host; io = devnull)
+                Pkg.generate(dep; io = devnull)
+                dep_uuid = Pkg.Types.read_project(joinpath(dep, "Project.toml")).uuid
+                write(joinpath(dep, "Project.toml"), "name = \"NoVersion\"\nuuid = \"$dep_uuid\"\n")
+                git_init_and_commit(dep)
+                Pkg.activate(host)
+                Pkg.add(path = dep)
+                @test haskey(Pkg.project().dependencies, "NoVersion")
+                @test haskey(Pkg.dependencies(), dep_uuid)
+                Pkg.compat(current = true, io = devnull)
+                compat = Pkg.Types.Context().env.project.compat
+                @test haskey(compat, "julia")
+                @test !haskey(compat, "NoVersion")
+            end
+        end
     end # withenv
 end
 

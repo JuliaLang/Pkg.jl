@@ -1984,6 +1984,8 @@ function set_current_compat(ctx::Context, target_pkg::Union{Nothing, String} = n
             v = entry.version
             v === nothing && continue
             pkgversion = string(Base.thispatch(v))
+            # the version of a package without a `version` field, not valid in `[compat]`
+            target_pkg === nothing && pkgversion == "0.0.0" && continue
             Operations.set_compat(ctx.env.project, dep, pkgversion) ||
                 pkgerror("invalid compat version specifier \"$(pkgversion)\"")
             push!(updated_deps, dep)

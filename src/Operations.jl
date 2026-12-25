@@ -3255,6 +3255,8 @@ function add_compat_entries!(ctx::Context, pkgs::Vector{PackageSpec})
         v = ctx.env.manifest[pkg.uuid].version
         v === nothing && continue
         pkgversion = string(Base.thispatch(v))
+        # the version of a package without a `version` field, not valid in `[compat]`
+        pkgversion == "0.0.0" && continue
         set_compat(ctx.env.project, pkg.name, pkgversion)
         push!(compat_names, pkg.name)
     end
