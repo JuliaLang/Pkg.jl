@@ -503,88 +503,56 @@ end
     end
 end
 
-# Set up registries for the "Multiple registries, same package" tests
-function setup_test_registries2(dir = pwd())
-    # Set up three registries with different names and different uuids
-    reg_uuids = ["e9fceed0-5623-4384-aff0-6db4c442647a", "a8e078ad-b4bd-4e09-a52f-c464826eef9d",
-                 "9b48f051-cf83-418c-9cc0-9c86d2171a80"]
-    # Same package (name + uuid) in both registries; different repos and versions
-    pkg_uuid = "7876af07-990d-54b4-ab0e-23690620f79a"
-    for i in 1:3
-        regpath = joinpath(dir, "RegistryFoo$(i)")
-        mkpath(joinpath(regpath, "Example"))
-        write(joinpath(regpath, "Registry.toml"), """
-            name = "RegistryFoo$i"
-            uuid = "$(reg_uuids[i])"
-            repo = "https://github.com"
-            [packages]
-            $(pkg_uuid) = { name = "Example", path = "Example" }
-            """)
-        write(joinpath(regpath, "Example", "Package.toml"), """
-            name = "Example"
-            uuid = "$(pkg_uuid)"
-            repo = "https://github.com/JuliaLang/OtherExampleRepo.jl.git"
-            $(i == 3 ? "subdir = \"subdir\"" : "")
-            """)
-        write(joinpath(regpath, "Example", "Versions.toml"), """
-            ["0.4.$i"]
-            git-tree-sha1 = "8eb7b4d4ca487caade9ba3e85932e28ce6d6e1f8"
-            """)
-        write(joinpath(regpath, "Example", "Deps.toml"), """
-            ["0.4"]
-            """)
-        write(joinpath(regpath, "Example", "Compat.toml"), """
-            ["0.4"]
-            julia = "0.6-1.0"
-            """)
-        git_init_and_commit(regpath)
+@testset "repo of a package in multiple registries (#2525)" begin
+    isolate() do
+        pkg_uuid = "1a3bd1b4-7a5c-4f0e-9d0a-6f6b1c1f2525"
+        registries = [
+            "RegistryA" => ("0e8c2a3e-4f0d-4c0e-8a56-0a1b2c3d4e01", ["0.1.0" => false, "0.4.0" => true]),
+            "RegistryB" => ("0e8c2a3e-4f0d-4c0e-8a56-0a1b2c3d4e02", ["0.3.0" => false]),
+            "RegistryC" => ("0e8c2a3e-4f0d-4c0e-8a56-0a1b2c3d4e03", ["0.2.0" => false]),
+        ]
+        write_toml(path, data) = (mkpath(dirname(path)); open(io -> Pkg.TOML.print(io, data), path, "w"))
+        dir = realpath(mktempdir())
+        repos = Dict{String, String}()
+        for (name, (reg_uuid, versions)) in registries
+            repo = repos[name] = joinpath(dir, name * "Repo")
+            # Only the repo of RegistryB has the package in a subdirectory
+            subdir = name == "RegistryB" ? Dict("subdir" => "sub") : Dict{String, String}()
+            pkgdir = joinpath(repo, get(subdir, "subdir", ""))
+            write_toml(joinpath(pkgdir, "Project.toml"), Dict("name" => "MultiReg", "uuid" => pkg_uuid, "version" => "0.5.0"))
+            mkpath(joinpath(pkgdir, "src"))
+            write(joinpath(pkgdir, "src", "MultiReg.jl"), "module MultiReg end")
+            git_init_and_commit(repo)
+
+            regpath = joinpath(dir, name)
+            write_toml(
+                joinpath(regpath, "Registry.toml"),
+                Dict("name" => name, "uuid" => reg_uuid, "packages" => Dict(pkg_uuid => Dict("name" => "MultiReg", "path" => "MultiReg")))
+            )
+            write_toml(
+                joinpath(regpath, "MultiReg", "Package.toml"),
+                merge(Dict("name" => "MultiReg", "uuid" => pkg_uuid, "repo" => repo), subdir)
+            )
+            write_toml(
+                joinpath(regpath, "MultiReg", "Versions.toml"),
+                Dict(v => Dict("git-tree-sha1" => "8eb7b4d4ca487caade9ba3e85932e28ce6d6e1f8", "yanked" => yanked) for (v, yanked) in versions)
+            )
+            git_init_and_commit(regpath)
+            Pkg.Registry.add(url = regpath)
+        end
+
+        # The latest version that is not yanked is in RegistryB
+        rev = LibGit2.with(repo -> string(LibGit2.head_oid(repo)), LibGit2.GitRepo(repos["RegistryB"]))
+        Pkg.add(name = "MultiReg", rev = rev)
+        entry = manifest_info(EnvCache().manifest, UUID(pkg_uuid))
+        @test entry.repo.source == repos["RegistryB"]
+        @test entry.repo.subdir == "sub"
+        Pkg.rm("MultiReg")
+
+        Pkg.develop("MultiReg")
+        entry = manifest_info(EnvCache().manifest, UUID(pkg_uuid))
+        @test basename(entry.path) == "sub"
     end
-end
-
-@testset "Multiple registries, same package (#2525)" begin
-    temp_pkg_dir() do depot; mktempdir() do depot2
-        insert!(Base.DEPOT_PATH, 2, depot2)
-        # set up registries
-        regdir = mktempdir()
-
-        setup_test_registries2(regdir)
-        general_url = Pkg.Registry.DEFAULT_REGISTRIES[1].url
-        general_path = Pkg.Registry.DEFAULT_REGISTRIES[1].path
-        general_linked = Pkg.Registry.DEFAULT_REGISTRIES[1].linked
-        General = RegistrySpec(name = "General", uuid = "23338594-aafe-5451-b93e-139f81909106",
-            url = general_url, path = general_path, linked = general_linked)
-        Foo1 = RegistrySpec(name = "RegistryFoo1", uuid = "e9fceed0-5623-4384-aff0-6db4c442647a",
-            url = joinpath(regdir, "RegistryFoo1"))
-        Foo2 = RegistrySpec(name = "RegistryFoo2", uuid = "a8e078ad-b4bd-4e09-a52f-c464826eef9d",
-            url = joinpath(regdir, "RegistryFoo2"))
-        Foo3 = RegistrySpec(name = "RegistryFoo3", uuid = "9b48f051-cf83-418c-9cc0-9c86d2171a80",
-            url = joinpath(regdir, "RegistryFoo3"))
-
-        # Package in registries
-        Example = PackageSpec(name = "Example",  uuid = UUID("7876af07-990d-54b4-ab0e-23690620f79a"))
-
-        # Use 2 registries with the same repo
-        pkgstr("registry add $(Foo1.url)")
-        with_depot2(() -> pkgstr("registry add $(Foo2.url)"))
-        test_installed([Foo1, Foo2])
-        @test is_pkg_available(Example)
-        info = Pkg.Types.set_repo_source_from_registry!(Pkg.Types.Context(), Example)
-        @test info == ("https://github.com/JuliaLang/OtherExampleRepo.jl.git", nothing)
-
-        pkgstr("registry add $(Foo3.url)")
-        test_installed([Foo1, Foo2, Foo3])
-        info = Pkg.Types.set_repo_source_from_registry!(Pkg.Types.Context(), Example)
-        @test info == ("https://github.com/JuliaLang/OtherExampleRepo.jl.git", "subdir")
-
-
-        pkgstr("registry add General")
-        test_installed([General, Foo1, Foo2, Foo3])
-        @test is_pkg_available(Example)
-        info = Pkg.Types.set_repo_source_from_registry!(Pkg.Types.Context(), Example)
-        @test info == ("https://github.com/JuliaLang/Example.jl.git", nothing)
-
-
-    end end
 end
 
 if Pkg.Registry.registry_use_pkg_server()

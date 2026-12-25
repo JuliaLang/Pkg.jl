@@ -1121,29 +1121,30 @@ function set_repo_source_from_registry!(ctx, pkg)
         registry_resolve!(ctx.registries, pkg)
     end
     ensure_resolved(ctx, ctx.env.manifest, [pkg]; registry = true)
-    # We might have been given a name / uuid combo that does not have an entry in the registry
-    # or has an entry in multiple registries.
-    # `latest_versions` maps `(repo, subdir)` to the latest registered version from that repo
-    # (across all registries), so we can find the repo with the latest registered version.
-    latest_versions = Dict{Tuple{String, Union{String, Nothing}}, VersionNumber}()
+    # We might have been given a name / uuid combo that does not have an entry in the registry.
+    # If several registries have the package, use the repo with the latest version (#2525).
+    latest_info, latest_version = nothing, typemin(VersionNumber)
     for reg in ctx.registries
         regpkg = get(reg, pkg.uuid, nothing)
         regpkg === nothing && continue
         info = Pkg.Registry.registry_info(reg, regpkg)
         info.repo === nothing && continue
-        latest = maximum(keys(info.version_info))
-        current_latest = get!(latest_versions, (info.repo, info.subdir), latest)
-        if latest > current_latest
-            latest_versions[(info.repo, info.subdir)] = latest
+        version = maximum(
+            (v for (v, vinfo) in info.version_info if !vinfo.yanked);
+            init = typemin(VersionNumber)
+        )
+        if latest_info === nothing || version > latest_version
+            latest_info, latest_version = info, version
         end
     end
-    if isempty(latest_versions)
+    if latest_info === nothing
         pkgerror("Repository for package with UUID `$(pkg.uuid)` could not be found in a registry.")
     end
-    info = argmax(latest_versions)
-    pkg.repo.source = info[1]
-    pkg.repo.subdir = info[2]
-    return info # for testing
+    pkg.repo.source = latest_info.repo
+    if latest_info.subdir !== nothing
+        pkg.repo.subdir = latest_info.subdir
+    end
+    return
 end
 
 
