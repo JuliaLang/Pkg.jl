@@ -1591,6 +1591,11 @@ function registered_uuids(registries::Vector{Registry.RegistryInstance}, name::S
     end
     return uuids
 end
+
+# Set by REPLExt to ask the user which package is meant. Called with the name and a vector of
+# `(registry name, repo, uuid)`, returns one of those or `nothing` if there is no answer.
+const name_disambiguation_hook = Ref{Any}(nothing)
+
 # Determine a single UUID for a given name, prompting if needed
 function registered_uuid(registries::Vector{Registry.RegistryInstance}, name::String)::Union{Nothing, UUID}
     uuids = registered_uuids(registries, name)
@@ -1602,10 +1607,12 @@ function registered_uuid(registries::Vector{Registry.RegistryInstance}, name::St
             pkg = get(reg, uuid, nothing)
             pkg === nothing && continue
             info = Pkg.Registry.registry_info(reg, pkg)
-            repo = info.repo
-            repo === nothing && continue
-            push!(repo_infos, (reg.name, repo, uuid))
+            push!(repo_infos, (reg.name, something(info.repo, "unknown"), uuid))
         end
+    end
+    if !isnothing(name_disambiguation_hook[])
+        chosen_repo_info = name_disambiguation_hook[](name, repo_infos)
+        isnothing(chosen_repo_info) || return chosen_repo_info[3]
     end
     pkgerror("there are multiple registered `$name` packages, explicitly set the uuid")
 end

@@ -376,6 +376,14 @@ function try_prompt_pkg_add(pkgs::Vector{Symbol})
     end
 end
 
+function prompt_to_disambiguate_name(name, repo_infos)
+    isinteractive() && stdin isa Base.TTY && stdout isa Base.TTY || return nothing
+    width = displaysize(stdout)[2] - 4 # a wrapped option garbles the menu
+    options = [rtruncate("UUID: $uuid - Registry: $registry - Repo: $repo", width) for (registry, repo, uuid) in repo_infos]
+    menu = TerminalMenus.RadioMenu(options; charset = :ascii)
+    choice = TerminalMenus.request("There are multiple registered `$name` packages, choose one:", menu)
+    return choice == -1 ? nothing : repo_infos[choice]
+end
 
 # A named function, unlike a closure in `__init__`, can have a precompile directive in precompile.jl
 function repl_init_hook(repl)
@@ -400,6 +408,7 @@ function __init__()
     else
         atreplinit(repl_init_hook)
     end
+    Pkg.Types.name_disambiguation_hook[] = prompt_to_disambiguate_name
     return if !in(try_prompt_pkg_add, REPL.install_packages_hooks)
         push!(REPL.install_packages_hooks, try_prompt_pkg_add)
     end
