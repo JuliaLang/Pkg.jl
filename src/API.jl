@@ -769,6 +769,26 @@ const UsageByDepotDict = Dict{String, UsageDict}
     return paths
 end
 
+function recently_used_manifests(manifests::Set{String}, usage_by_depot::UsageByDepotDict, period::Period)
+    cutoff = now() - period
+    # What can be loaded in this session is in use, however long ago Pkg last recorded it
+    loadable = Set{String}()
+    for env in Base.load_path()
+        project_file = Base.env_project_file(env)
+        project_file isa String || continue
+        manifest_file = Base.project_file_manifest_path(project_file)
+        manifest_file === nothing || push!(loadable, safe_realpath(manifest_file))
+    end
+    # Running an installed app is not a Pkg operation
+    apps_dirs = [safe_realpath(joinpath(Pkg.envdir(depot), "apps")) for depot in depots()]
+    return filter(manifests) do manifest
+        path = safe_realpath(manifest)
+        path in loadable ||
+            any(dir -> startswith(path, joinpath(dir, "")), apps_dirs) ||
+            any(usage -> get(usage, manifest, DateTime(0)) >= cutoff, values(usage_by_depot))
+    end
+end
+
 """
     gc(ctx::Context=Context(); verbose=false, force=false, kwargs...)
 
@@ -787,9 +807,13 @@ Garbage collection is only applied to the "user depot", e.g. the first entry in 
 depot path. If you want to run `gc` on all depots set `force=true` (this might require
 admin privileges depending on the setup).
 
+If `collect_unused_for` is set to a `Period`, manifests that have not been used for longer
+than that are ignored, unless they are in the load path of this session or belong to an
+installed app.
+
 Use verbose mode (`verbose=true`) for detailed output.
 """
-function gc(ctx::Context = Context(); collect_delay::Union{Period, Nothing} = nothing, verbose = false, force = false, kwargs...)
+function gc(ctx::Context = Context(); collect_delay::Union{Period, Nothing} = nothing, verbose = false, force = false, collect_unused_for::Union{Period, Nothing} = nothing, kwargs...)
     Context!(ctx; kwargs...)
     if collect_delay !== nothing
         @warn "The `collect_delay` parameter is no longer used. Packages are now deleted immediately when they become unreachable."
@@ -887,6 +911,15 @@ function gc(ctx::Context = Context(); collect_delay::Union{Period, Nothing} = no
     all_artifact_tomls = Set(filter(Pkg.isfile_nothrow, all_artifact_tomls))
     all_scratch_dirs = Set(filter(Pkg.isdir_nothrow, all_scratch_dirs))
     all_scratch_parents = Set(filter(Pkg.isfile_nothrow, all_scratch_parents))
+
+    # Manifests that have not been used for `collect_unused_for` do not keep packages alive.
+    # They stay in the usage log, so that using them again makes them count again.
+    active_manifest_tomls = collect_unused_for === nothing ? all_manifest_tomls :
+        recently_used_manifests(all_manifest_tomls, manifest_usage_by_depot, collect_unused_for)
+    n_obsolete = length(all_manifest_tomls) - length(active_manifest_tomls)
+    if n_obsolete > 0
+        printpkgstyle(ctx.io, :Ignored, "$(n_obsolete) manifest file$(n_obsolete == 1 ? "" : "s") not used for $(collect_unused_for)")
+    end
 
     # Immediately write these back as condensed toml files
     function write_condensed_toml(f::Function, usage_by_depot, fname)
@@ -1076,7 +1109,7 @@ function gc(ctx::Context = Context(); collect_delay::Union{Period, Nothing} = no
     # Scan manifests, parse them, read in all UUIDs listed and mark those as active
     # printpkgstyle(ctx.io, :Active, "manifests:")
     packages_to_keep = mark(
-        process_manifest_pkgs, all_manifest_tomls, ctx,
+        process_manifest_pkgs, active_manifest_tomls, ctx,
         verbose = verbose, file_str = "manifest files"
     )
 
@@ -1087,7 +1120,7 @@ function gc(ctx::Context = Context(); collect_delay::Union{Period, Nothing} = no
         x -> process_artifacts_toml(x, String[]),
         all_artifact_tomls, ctx; verbose = verbose, file_str = "artifact files"
     )
-    repos_to_keep = mark(process_manifest_repos, all_manifest_tomls, ctx; do_print = false)
+    repos_to_keep = mark(process_manifest_repos, active_manifest_tomls, ctx; do_print = false)
     # printpkgstyle(ctx.io, :Active, "scratchspaces:")
     spaces_to_keep = mark(
         x -> process_scratchspace(x, String[]),
