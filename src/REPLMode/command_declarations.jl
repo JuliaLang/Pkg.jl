@@ -1086,7 +1086,14 @@ compound_declarations = [
                 any existing project. These are found by going through all known `Manifest.toml` and `Artifacts.toml`
                 files, forgetting those that have been deleted. What is unused is deleted immediately.
 
-                With `-v`/`--verbose`, more detailed output is shown.
+                Precompilation cache files that can never be loaded again are deleted too: those of deleted package
+                versions, those compiled against a cache file that is gone, and those of Julia builds that are gone.
+                The Julia builds in use are recorded in `logs/julia_usage.toml`, and a build counts as gone when Julia
+                was uninstalled or updated. A build that was never recorded is kept when a Julia of its release is
+                installed with juliaup or used by an installed app, and otherwise deleted when a newer build has
+                replaced it and it has not compiled anything for two weeks.
+
+                With `-v`/`--verbose`, more detailed output is shown. Use `pkg> du` to see how much would be freed.
                 """,
                 :repl => """
                     The `--all` option is accepted for backwards compatibility but has no effect.
@@ -1098,6 +1105,35 @@ compound_declarations = [
                 Garbage collection also runs automatically, at most once a week. To disable that, set the environment
                 variable `JULIA_PKG_GC_AUTO` to `false` before starting Julia.
                 """,
+            ],
+        ],
+        PSA[
+            :name => "du",
+            :api => API.du,
+            :option_spec => [
+                PSA[:name => "all", :api => :force => true],
+                PSA[:name => "verbose", :short_name => "v", :api => :verbose => true],
+            ],
+            :description => "show the disk usage of the depot and what `gc` would free",
+            :doc => [
+                :repl => """
+                        du [-v|--verbose] [--all]
+                    """,
+                :api => """
+                        Pkg.du(; verbose::Bool=false, force::Bool=false, io::IO=stderr)
+                    """,
+                """
+                Show how much disk space each part of the user depot (packages, artifacts, precompilation
+                caches, ...) uses, and how much of it `pkg> gc` would free. The precompilation caches are split
+                up by Julia version and by the Julia build they were compiled with. Nothing is deleted.
+
+                With `--all`, every depot in the depot path is shown. With `-v`/`--verbose`, the largest
+                packages are also listed.
+                """,
+                :api => """
+                    !!! compat "Julia 1.14"
+                        This function requires at least Julia 1.14.
+                    """,
             ],
         ],
         PSA[
