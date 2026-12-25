@@ -909,8 +909,30 @@ function collect_fixed!(
                     error_msg *= "\nIt is required by:\n$(join(["  - $dep" for dep in dependents], "\n"))"
                 end
             end
-            error_msg *= "\n\nRestore the package at that path or, if it is registered, track a registered version \
-                with `pkg> free $(pkg.name)`. To remove it and the packages that require it, use `pkg> rm --manifest $(pkg.name)`."
+            # An operation that repairs only one of several missing packages fails because of the others,
+            # so report all of them (#3233)
+            missing_pkgs = PackageSpec[]
+            for (uuid, entry) in env.manifest
+                (uuid == pkg.uuid || entry.path === nothing) && continue
+                # `[sources]` takes precedence over the manifest, which may be stale
+                project_path, _ = get_path_repo(env.original_project, env.project_file, env.manifest_file, entry.name)
+                missing_pkg = PackageSpec(; name = entry.name, uuid, path = something(project_path, entry.path))
+                isdir(source_path(env.manifest_file, missing_pkg)) || push!(missing_pkgs, missing_pkg)
+            end
+            if isempty(missing_pkgs)
+                error_msg *= "\n\nRestore the package at that path or, if it is registered, track a registered version \
+                    with `pkg> free $(pkg.name)`. To remove it and the packages that require it, use `pkg> rm --manifest $(pkg.name)`."
+            else
+                sort!(missing_pkgs; by = missing_pkg -> missing_pkg.name)
+                error_msg *= "\n\nThe manifest also has other packages whose path does not exist:"
+                for missing_pkg in missing_pkgs
+                    error_msg *= "\n  - $(err_rep(missing_pkg)) at `$(source_path(env.manifest_file, missing_pkg))`"
+                end
+                names_str = join([pkg.name; [missing_pkg.name for missing_pkg in missing_pkgs]], " ")
+                error_msg *= "\n\nRestore the packages at those paths or repair all of them in one command: \
+                    `pkg> dev <path1> <path2> ...` with their new paths or, if they are registered, `pkg> free $names_str`. \
+                    To remove them and the packages that require them, use `pkg> rm --manifest $names_str`."
+            end
             pkgerror(error_msg)
         end
         deps, weakdeps = collect_project(pkg, path, env.manifest_file, julia_version; loaded = get(loaded_projects, pkg.uuid, nothing))
