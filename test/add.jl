@@ -1515,6 +1515,29 @@ end
     end
 end
 
+@testset "add respects compat for packages that are already in the manifest" begin
+    # a direct dependency at a version that the compat entry does not allow
+    isolate(loaded_depot = true) do
+        Pkg.add(name = "JSON", version = "0.20.0")
+        Pkg.compat("JSON", "0.21")
+        # the requested version is never changed
+        @test_throws r"empty intersection between JSON@0.20.0" Pkg.add(name = "JSON", version = "0.20.0")
+        Pkg.add("JSON")
+        @test v"0.21" <= Pkg.dependencies()[json_uuid].version < v"0.22"
+    end
+    # an indirect dependency that has a compat entry as a test dependency
+    isolate(loaded_depot = true) do
+        Pkg.add([(; name = "JSON", version = "0.21.0"), (; name = "Parsers", version = "1.0.0")])
+        Pkg.rm("Parsers")
+        Pkg.add("Parsers"; target = :extras)
+        open(io -> println(io, "\n[compat]\nParsers = \"1.1\""), Base.active_project(), "a")
+        @test Pkg.dependencies()[parsers_uuid].version == v"1.0.0"
+        Pkg.add("Parsers")
+        @test v"1.1" <= Pkg.dependencies()[parsers_uuid].version < v"2"
+        @test Pkg.dependencies()[json_uuid].version == v"0.21.0"
+    end
+end
+
 @testset "compat conflict says where the version comes from (#4097)" begin
     isolate(loaded_depot = true) do
         cd_tempdir() do dir

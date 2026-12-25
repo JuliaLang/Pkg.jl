@@ -3027,7 +3027,7 @@ function update_package_add(ctx::Context, pkg::PackageSpec, entry::PackageEntry,
         return pkg # stdlibs are not versioned like other packages
     elseif is_dep && (
             (isa(pkg.version, VersionNumber) && entry.version == pkg.version) ||
-                (!isa(pkg.version, VersionNumber) && entry.version ∈ pkg.version)
+                (!isa(pkg.version, VersionNumber) && entry.version ∈ pkg.version && satisfies_compat(ctx.env, pkg.name, entry))
         )
         # leave the package as is at the installed version
         return PackageSpec(;
@@ -3221,7 +3221,7 @@ function is_default_env(project_file::String)
     return any(depot -> env_dir == abspath(depot, "environments", name), DEPOT_PATH)
 end
 
-function can_skip_resolve_for_add(pkg::PackageSpec, entry::Union{PackageEntry, Nothing})
+function can_skip_resolve_for_add(env::EnvCache, pkg::PackageSpec, entry::Union{PackageEntry, Nothing})
     # Can't skip if package not in manifest
     entry === nothing && return false
 
@@ -3242,7 +3242,13 @@ function can_skip_resolve_for_add(pkg::PackageSpec, entry::Union{PackageEntry, N
         entry.version ∈ pkg.version
     end
 
-    return version_compatible
+    return version_compatible && satisfies_compat(env, pkg.name, entry)
+end
+
+# Whether the version in the manifest is one that the `[compat]` of the project (and its workspace) allows
+function satisfies_compat(env::EnvCache, name::String, entry::PackageEntry)
+    entry.version === nothing && return true # some stdlibs dont have a version
+    return entry.version in get_compat_workspace(env, name)
 end
 
 function add_compat_entries!(ctx::Context, pkgs::Vector{PackageSpec})
@@ -3323,7 +3329,7 @@ function add(
 
     # Check if we can skip resolution for all packages
     can_skip_all = target == :deps && all(pkg_entries) do (pkg, entry, _)
-        can_skip_resolve_for_add(pkg, entry)
+        can_skip_resolve_for_add(ctx.env, pkg, entry)
     end
 
     if can_skip_all
