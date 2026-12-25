@@ -1701,9 +1701,9 @@ function install_archive(
         if SHA1(computed_hash) != hash
             # Without symlink privileges on Windows, symlinks unpack as file copies, so the
             # unpacked tree hash can't match (#4950). Accept if the tarball's own tree hash does.
-            ignore_hash = Sys.iswindows() &&
-                !mktempdir(can_symlink, depot_temp) &&
-                PlatformEngines.verify_archive_tree_hash(path, hash)
+            # With `top == false` it can't, since the tree is in a subdirectory of the tarball.
+            symlinks_copied = something(PlatformEngines.copy_symlinks(), !mktempdir(can_symlink, depot_temp))
+            ignore_hash = top && symlinks_copied && PlatformEngines.verify_archive_tree_hash(path, hash)
             if !ignore_hash
                 @warn "Downloaded package content does not match expected hash (git-tree-sha1); skipping this source" package = name url = url expected = hash computed = computed_hash
                 url_success = false
