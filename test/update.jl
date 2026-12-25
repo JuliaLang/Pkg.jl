@@ -538,6 +538,36 @@ end
             @test !haskey(Pkg.project().sources, "Example")
         end
     end
+    # free can change the versions of other direct dependencies when that is needed (#3550)
+    isolate(loaded_depot = true) do
+        Pkg.add(name = "JSON", version = "0.20.0")
+        Pkg.develop("Example")
+        Pkg.compat("JSON", "0.21") # does not allow the version in the manifest
+        Pkg.free("Example")
+        Pkg.dependencies(exuuid) do pkg
+            @test pkg.is_tracking_registry
+        end
+        Pkg.dependencies(json_uuid) do pkg
+            @test v"0.21" <= pkg.version < v"0.22"
+        end
+    end
+    # ... but not those that are pinned, also when they are only indirect dependencies
+    isolate(loaded_depot = true) do
+        Pkg.add([(; name = "JSON", version = "0.21.0"), (; name = "Parsers", version = "1.0.0")])
+        Pkg.rm("Parsers") # Parsers is now only a dependency of JSON
+        Pkg.pin(all_pkgs = true)
+        Pkg.free("JSON")
+        Pkg.develop("Example")
+        Pkg.compat("JSON", "0.21.1")
+        Pkg.free("Example")
+        Pkg.dependencies(json_uuid) do pkg
+            @test pkg.version >= v"0.21.1"
+        end
+        Pkg.dependencies(parsers_uuid) do pkg
+            @test pkg.is_pinned
+            @test pkg.version == v"1.0.0"
+        end
+    end
     # free should error when called on packages tracking unregistered packages
     isolate(loaded_depot = true) do
         Pkg.add(url = "https://github.com/00vareladavid/Unregistered.jl")

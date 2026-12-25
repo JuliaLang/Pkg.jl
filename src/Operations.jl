@@ -3752,8 +3752,10 @@ function free(ctx::Context, pkgs::Vector{PackageSpec}; err_if_free = true)
     end
 
     return if any(pkg -> pkg.version == VersionSpec(), pkgs)
-        pkgs = load_direct_deps(ctx.env, pkgs)
-        check_registered(ctx.registries, pkgs)
+        # Hold the pinned packages and the direct dependencies that do not track a registry.
+        # The resolver loads the others, so that their versions can change if they have to (#3550)
+        other_pkgs = append_pinned_manifest_deps!(load_direct_deps(ctx.env, pkgs), ctx.env.manifest)[(length(pkgs) + 1):end]
+        pkgs = vcat(pkgs, filter(isfixed, other_pkgs))
 
         # TODO: change free to not take a version and just have it pin on the current version. Then there is no need to resolve after a pin
         pkgs, deps_map = _resolve(ctx.io, ctx.env, ctx.registries, pkgs, PRESERVE_TIERED, ctx.julia_version)
