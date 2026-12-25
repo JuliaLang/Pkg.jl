@@ -627,6 +627,50 @@ end
         end
         @test err isa PkgError
         @test occursin("may be corrupt", err.msg)
+        @test occursin("Pkg.Registry.rm(\"Foo\")", err.msg)
+    end
+
+    # A registry that cannot be read can still be removed, also when it is not the only one
+    foo_uuid, bar_uuid = "e9fceed0-5623-4384-aff0-6db4c442647a", "a8e078ad-b4bd-4e09-a52f-c464826eef9d"
+    temp_pkg_dir(; linked_reg = false) do _
+        withenv("JULIA_PKG_SERVER" => nothing, "JULIA_PKG_UNPACK_REGISTRY" => nothing) do
+            regdir = mkpath(joinpath(depots1(), "registries"))
+            for (name, uuid) in ("Foo" => foo_uuid, "Bar" => bar_uuid)
+                write(joinpath(regdir, "$name.tar.gz"), "not a tarball")
+                write(joinpath(regdir, "$name.toml"), "git-tree-sha1 = \"$("0"^40)\"\nuuid = \"$uuid\"\npath = \"$name.tar.gz\"\n")
+            end
+            Pkg.Registry.rm("Foo"; io = devnull)
+            @test readdir(regdir) == ["Bar.tar.gz", "Bar.toml"]
+            Pkg.Registry.rm(uuid = bar_uuid, io = devnull)
+            @test isempty(readdir(regdir))
+        end
+    end
+end
+
+@testset "registries are staged next to where they are installed (#2584, #2743)" begin
+    temp_pkg_dir(; linked_reg = false) do dir
+        regdir = mkpath(joinpath(depots1(), "registries"))
+        staging = Pkg.Registry.registry_staging_dir(regdir)
+        src = mkpath(joinpath(dir, "Foo"))
+        write(joinpath(src, "Registry.toml"), "name = \"Foo\"\nuuid = \"e9fceed0-5623-4384-aff0-6db4c442647a\"\n\n[packages]\n")
+        git_init_and_commit(src)
+
+        # What a killed process left behind is not taken for a registry, and is removed by the next operation
+        cp(src, joinpath(mkpath(joinpath(staging, "jl_killed")), "registry"))
+        @test isempty(Pkg.Registry.reachable_registries(; depots = depots1()))
+
+        for spec in (RegistrySpec(url = src), RegistrySpec(path = src))
+            Pkg.Registry.add([spec]; io = devnull)
+            @test only(Pkg.Registry.reachable_registries(; depots = depots1())).name == "Foo"
+            @test !ispath(staging)
+            Pkg.Registry.rm("Foo"; io = devnull)
+        end
+
+        # A failed installation leaves nothing behind
+        rm(joinpath(src, "Registry.toml"))
+        git_init_and_commit(src)
+        @test_throws PkgError Pkg.Registry.add(url = src, io = devnull)
+        @test isempty(filter(!=("CACHEDIR.TAG"), readdir(regdir)))
     end
 end
 
