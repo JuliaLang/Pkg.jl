@@ -17,7 +17,7 @@ using Base.BinaryPlatforms
 import ...Pkg
 import ...Pkg: pkg_server, Registry, pathrepr, can_fancyprint, printpkgstyle, stderr_f, OFFLINE_MODE
 import ...Pkg: UPDATED_REGISTRY_THIS_SESSION, RESPECT_SYSIMAGE_VERSIONS, should_autoprecompile
-import ...Pkg: usable_io, discover_repo, create_cachedir_tag, manifest_rel_path
+import ...Pkg: usable_io, discover_repo, create_cachedir_tag, manifest_rel_path, is_interrupt, shield_cancellation
 
 #########
 # Utils #
@@ -4337,8 +4337,9 @@ function subprocess_handler(cmd::Cmd, io::IO, error_msg::String)
     try
         wait(p)
     catch e
-        if e isa InterruptException
-            interrupted = true
+        is_interrupt(e) || rethrow()
+        interrupted = true
+        shield_cancellation() do
             print("\n")
             printpkgstyle(io, :Testing, "$error_msg\n", color = Base.error_color())
             # Give some time for the child interrupt handler to print a stacktrace and exit,
@@ -4346,8 +4347,6 @@ function subprocess_handler(cmd::Cmd, io::IO, error_msg::String)
             if timedwait(() -> !process_running(p), 4) == :timed_out
                 kill(p, Base.SIGKILL)
             end
-        else
-            rethrow()
         end
     end
     return p, interrupted

@@ -467,4 +467,51 @@ end
     end
 end
 
+# `^C` cancels the scope the evaluation runs in on Julia versions that have `CancellationRequest`
+if isdefined(Base, :CancellationRequest)
+    @testset "test: interrupting does not orphan the test process (#2922)" begin
+        temp_pkg_dir() do project_path
+            pidfile = joinpath(project_path, "pid")
+            mkpath(joinpath(project_path, "src"))
+            mkpath(joinpath(project_path, "test"))
+            write(
+                joinpath(project_path, "Project.toml"),
+                """
+                name = "Busy"
+                uuid = "5d5b7a3c-6a0c-4d0e-8a43-0d8d3a4b7a11"
+                version = "0.1.0"
+                """
+            )
+            write(joinpath(project_path, "src", "Busy.jl"), "module Busy end\n")
+            write(
+                joinpath(project_path, "test", "runtests.jl"),
+                """
+                write($(repr(pidfile * ".tmp")), string(getpid()))
+                mv($(repr(pidfile * ".tmp")), $(repr(pidfile)))
+                sleep(600)
+                """
+            )
+            Pkg.activate(project_path)
+            io = IOBuffer()
+            src = Base.CancellationTokenSource()
+            t = @async Base.ScopedValues.@with(Base.CANCEL_TOKEN => Base.CancellationToken(src), Pkg.test(; io))
+            pid = nothing
+            is_running() = ccall(:uv_kill, Cint, (Cint, Cint), pid, 0) == 0
+            try
+                @test timedwait(() -> isfile(pidfile) || istaskdone(t), 300) == :ok
+                istaskdone(t) && wait(t) # failed before running the tests; show why
+                pid = parse(Int, read(pidfile, String))
+                @test is_running()
+                Base.cancel!(src)
+                @test timedwait(() -> istaskdone(t), 60) == :ok
+                @test timedwait(!is_running, 10) == :ok
+            finally
+                Base.cancel!(src)
+                pid !== nothing && is_running() && ccall(:uv_kill, Cint, (Cint, Cint), pid, Base.SIGKILL)
+            end
+            @test occursin("Tests interrupted", String(take!(io)))
+        end
+    end
+end
+
 end # module
