@@ -151,9 +151,9 @@ end
         @test args == [Pkg.PackageSpec(; name = "Example")]
         @test opts == Dict(:target => :extras)
         # Add using direct URL syntax.
-        api, args, opts = first(Pkg.pkg"add https://github.com/00vareladavid/Unregistered.jl#0.1.0")
+        api, args, opts = first(Pkg.pkg"add https://github.com/JuliaLang/Example.jl#0.1.0")
         @test api == Pkg.add
-        @test args == [Pkg.PackageSpec(; url = "https://github.com/00vareladavid/Unregistered.jl", rev = "0.1.0")]
+        @test args == [Pkg.PackageSpec(; url = "https://github.com/JuliaLang/Example.jl", rev = "0.1.0")]
         @test isempty(opts)
         api, args, opts = first(Pkg.pkg"add https://github.com/JuliaLang/Example.jl#master")
         @test api == Pkg.add

@@ -39,8 +39,8 @@ uuid = "8dfed614-e22c-5e08-85e1-65c5234f0b40"
 
 [[Unregistered]]
 deps = ["Example"]
-git-tree-sha1 = "cca953732cd949cfe36d70e981a41ac32a5c6ae7"
-repo-rev = "master"
-repo-url = "https://github.com/00vareladavid/Unregistered.jl"
+git-tree-sha1 = "38b5c48c515323d21e14642dcd38690408de7183"
+repo-rev = "0.2.0"
+repo-url = "<UNREGISTERED_URL>"
 uuid = "dcb67f36-efa0-11e8-0cef-2fc465ed98ae"
 version = "0.2.0"

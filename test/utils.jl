@@ -560,9 +560,11 @@ function git_init_package(tmp, path)
 end
 
 # A repository of the package `Unregistered`, with the tags `0.1.0` and `0.2.0`
+# The manifests in `test_packages` contain the tree hash of `0.2.0`
 function git_init_unregistered_package(tmp)
     pkgpath = git_init_package(tmp, joinpath(@__DIR__, "test_packages", "Unregistered"))
     LibGit2.with(LibGit2.GitRepo(pkgpath)) do repo
+        LibGit2.branch!(repo, "master") # whatever `init.defaultBranch` is
         LibGit2.tag_create(repo, "0.1.0", LibGit2.head_oid(repo); sig = TEST_SIG, msg = "Version 0.1.0")
         # 0.2.0 depends on Example
         project_file = joinpath(pkgpath, "Project.toml")
@@ -602,6 +604,13 @@ end
 
 function copy_test_package(tmpdir::String, name::String; use_pkg = true)
     target = copy_test_fixture(joinpath(@__DIR__, "test_packages", name), joinpath(tmpdir, name))
+    # Fixtures that track `Unregistered` by url use the local repository
+    for (root, _, files) in walkdir(target), file in files
+        endswith(file, ".toml") || continue
+        path = joinpath(root, file)
+        content = read(path, String)
+        contains(content, "<UNREGISTERED_URL>") && write(path, replace(content, "<UNREGISTERED_URL>" => UNREGISTERED_URL))
+    end
     use_pkg || return target
 
     # The known Pkg UUID, and whatever UUID we're currently using for testing
