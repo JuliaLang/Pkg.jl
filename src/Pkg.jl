@@ -284,7 +284,7 @@ const compat = API.compat
 const activate = API.activate
 
 """
-    Pkg.offline(b::Bool=true)
+    Pkg.offline(b::Bool = true)
 
 Enable (`b=true`) or disable (`b=false`) offline mode.
 
@@ -298,7 +298,7 @@ variable `JULIA_PKG_OFFLINE` to `"true"` before starting Julia.
 offline(b::Bool = true) = (OFFLINE_MODE[] = b; nothing)
 
 """
-    Pkg.respect_sysimage_versions(b::Bool=true)
+    Pkg.respect_sysimage_versions(b::Bool = true)
 
 Enable (`b=true`) or disable (`b=false`) respecting versions that are in the
 sysimage (enabled by default).
@@ -358,7 +358,7 @@ const PackageSpec = Types.PackageSpec
 """
     setprotocol!(;
         domain::AbstractString = "github.com",
-        protocol::Union{Nothing, AbstractString}=nothing
+        protocol::Union{Nothing, AbstractString} = nothing
     )
 
 Set the protocol used to access hosted packages when `add`ing a url or `develop`ing a package.

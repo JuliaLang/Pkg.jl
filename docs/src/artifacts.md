@@ -152,9 +152,11 @@ tarball_sha256 = archive_artifact(iris_hash, "iris.tar.gz")
 
 # Now bind that hash within our `Artifacts.toml`, together with the location of the uploaded tarball.
 # `force = true` means that if a binding already exists, it is overwritten.
-bind_artifact!(artifact_toml, "iris", iris_hash;
-               download_info = [("https://example.com/iris.tar.gz", tarball_sha256)],
-               force = true)
+bind_artifact!(
+    artifact_toml, "iris", iris_hash;
+    download_info = [("https://example.com/iris.tar.gz", tarball_sha256)],
+    force = true
+)
 ```
 
 The same approach works for data that is not available as a tarball, such as a single file or a zip archive: download (and if necessary extract) it inside `create_artifact()` and archive the result.
@@ -255,7 +257,7 @@ function augment_platform!(p::Platform)
     # Open libcuda explicitly, so it gets `dlclose()`'ed after we're done
     dlopen("libcuda") do lib
         # find symbol to ask for driver version; if we can't find it, just silently continue
-        cuDriverGetVersion = dlsym(lib, "cuDriverGetVersion"; throw_error=false)
+        cuDriverGetVersion = dlsym(lib, "cuDriverGetVersion"; throw_error = false)
         if cuDriverGetVersion !== nothing
             # Interrogate CUDA driver for driver version:
             driverVersion = Ref{Cint}()
@@ -299,6 +301,7 @@ include("../.pkg/platform_augmentation.jl")
 function __init__()
     p = augment_platform!(HostPlatform())
     global my_artifact_dir = @artifact_str("MyArtifact", p)
+    return
 end
 ```
 
