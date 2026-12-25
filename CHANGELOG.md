@@ -67,6 +67,8 @@ Pkg v1.14 Release Notes
   the paths top-down from the direct dependencies instead. ([#4839])
 - `Pkg.resolve` and `Pkg.pin` no longer fail with "Did not find subdirectory" for a package tracked from a git repo
   `subdir` whose manifest entry is not installed in the depot yet, e.g. on a fresh machine with a committed manifest. ([#4851])
+- `Pkg.Registry.update` (`pkg> registry update`) now warns when a registry in a depot other than the first, which it does
+  not update, is outdated. ([#3939])
 - `Pkg.test` and `Pkg.build` of an installed (not developed) package no longer fail with "expected package ... to exist
   at path" when it points at sibling packages of its repository by path, as monorepo subpackages do, through
   `[sources]` or a committed test manifest. Those paths are ignored and the dependencies resolve from the registry. ([#4861])
@@ -297,6 +299,7 @@ Pkg v1.7 Release Notes
 [#4824]: https://github.com/JuliaLang/Pkg.jl/pull/4824
 [#4841]: https://github.com/JuliaLang/Pkg.jl/pull/4841
 [#4861]: https://github.com/JuliaLang/Pkg.jl/pull/4861
+[#3939]: https://github.com/JuliaLang/Pkg.jl/issues/3939
 [#4157]: https://github.com/JuliaLang/Pkg.jl/issues/4157
 [#4237]: https://github.com/JuliaLang/Pkg.jl/issues/4237
 [#4830]: https://github.com/JuliaLang/Pkg.jl/issues/4830

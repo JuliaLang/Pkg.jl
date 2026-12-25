@@ -477,7 +477,7 @@ function update(; name = nothing, uuid = nothing, url = nothing, path = nothing,
         update([RegistrySpec(; name, uuid, url, path, linked)]; kwargs...)
     end
 end
-function update(regs::Vector{RegistrySpec}; io::IO = stderr_f(), force::Bool = true, depots = [depots1()], update_cooldown = Second(1))
+function update(regs::Vector{RegistrySpec}; io::IO = stderr_f(), force::Bool = true, depots = [depots1()], update_cooldown = Second(1), warn_not_updated::Bool = depots == [depots1()])
     Pkg.OFFLINE_MODE[] && return
     registry_update_log = get_registry_update_log()
     cooldown = Millisecond(update_cooldown)
@@ -512,6 +512,29 @@ function update(regs::Vector{RegistrySpec}; io::IO = stderr_f(), force::Bool = t
         end # mkpidlock
     end
     save_registry_update_log(registry_update_log)
+    warn_not_updated && warn_outdated_registries_in_other_depots(regs)
+    return
+end
+
+# Registries in lower depots are used but not updated, so tell the user if they are outdated (#3939)
+function warn_outdated_registries_in_other_depots(regs::Vector{RegistrySpec})
+    updated_regdir = joinpath(depots1(), "registries")
+    others = filter(reachable_registries()) do reg
+        reg.tree_info === nothing && return false # not from a package server
+        dirname(reg.path) == updated_regdir && return false
+        return isempty(regs) || any(r -> r.uuid === nothing ? r.name == reg.name : r.uuid == reg.uuid, regs)
+    end
+    isempty(others) && return
+    server_registry_info = pkg_server_registry_info()
+    server_registry_info === nothing && return
+    _, server_hashes = server_registry_info
+    for reg in others
+        get(server_hashes, reg.uuid, reg.tree_info) == reg.tree_info && continue
+        @warn """
+        The registry `$(reg.name)` at $(pathrepr(reg.path)) is outdated but was not updated, since only the first depot is updated.
+        To install an up to date copy, which is then used instead, in the first depot, run:
+            Pkg.Registry.add(uuid = "$(reg.uuid)", depots = first(DEPOT_PATH))"""
+    end
     return
 end
 
