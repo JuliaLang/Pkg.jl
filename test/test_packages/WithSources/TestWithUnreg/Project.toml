@@ -9,7 +9,7 @@ Unregistered = "dcb67f36-efa0-11e8-0cef-2fc465ed98ae"
 
 [sources]
 LocalPkg = {path = "../LocalPkg"}
-Unregistered = {url = "https://github.com/00vareladavid/Unregistered.jl", rev = "1b7a462"}
+Unregistered = {url = "<UNREGISTERED_URL>", rev = "0.2.0"}
 
 [targets]
 test = ["LocalPkg", "Unregistered"]
