@@ -1600,6 +1600,38 @@ function withreply(f, ans)
     end
 end
 
+@static if !Sys.iswindows()
+    include(joinpath(Sys.BINDIR, "..", "share", "julia", "test", "testhelpers", "FakePTYs.jl"))
+
+    @testset "input typed before the install prompt is not the answer (#3054)" begin
+        isolate(loaded_depot = true) do
+            FakePTYs.with_fake_pty() do pts, ptm
+                tty = Base.TTY(pts)
+                io = Base.BufferStream()
+                try
+                    write(ptm, "\n") # an early Enter, which would accept the default
+                    result = redirect_stdin(tty) do
+                        t = @async try
+                            Base.ScopedValues.@with Pkg.DEFAULT_IO => io REPLExt.try_prompt_pkg_add([:Example])
+                        finally
+                            closewrite(io) # so that a failure does not leave `readuntil` waiting
+                        end
+                        readuntil(io, "(y/n/o)")
+                        write(ptm, "n\n")
+                        fetch(t)
+                    end
+                    @test result == false
+                    @test !haskey(Pkg.project().dependencies, "Example")
+                finally
+                    # libuv may have reopened the terminal on another descriptor
+                    Base._fd(tty) == pts || ccall(:close, Cint, (Cint,), Base.cconvert(Cint, pts))
+                    close(tty)
+                end
+            end
+        end
+    end
+end
+
 @testset "REPL missing package install hook" begin
     isolate(loaded_depot = true) do
         @test REPLExt.try_prompt_pkg_add(Symbol[:notapackage]) == false
