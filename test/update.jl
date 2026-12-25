@@ -1322,7 +1322,10 @@ end
             Pkg.develop(path = path)
             Pkg.add("Example")
             Pkg.UPDATED_REGISTRY_THIS_SESSION[] = true
-            updates_registry(args...) = occursin("Updating registry", sprint(io -> Pkg.update(args...; io)))
+            function updates_registry(args...)
+                Pkg.Registry.save_registry_update_log(Dict{String, Any}()) # no cooldown
+                return occursin("Updating registry", sprint(io -> Pkg.update(args...; io)))
+            end
             @test !updates_registry("SimplePackage")
             @test updates_registry("Example")
             @test updates_registry(["SimplePackage", "Example"])
