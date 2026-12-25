@@ -864,11 +864,9 @@ write_env_usage(source_file::AbstractString, usage_filepath::AbstractString) =
 
 Run `f` with the parsed contents of a usage log while holding that log's pidfile lock.
 Changes made by `f` to the parsed `Dict` are atomically written back after it returns.
-Returning `nothing` from `f` leaves the file untouched and returns `nothing`.
 A missing log is created only when `create` is true; otherwise this function throws.
-For malformed TOML, `malformed = :replace`
-starts `f` with an empty log, while `malformed = :preserve` leaves the file untouched
-and returns `nothing` without invoking `f`.
+For malformed TOML, `malformed = :replace` starts `f` with an empty log, while
+`malformed = :error` throws a `PkgError` and leaves the file untouched.
 """
 function with_usage_file(
         f::Function,
@@ -876,16 +874,20 @@ function with_usage_file(
         create::Bool,
         malformed::Symbol,
     )
-    malformed in (:replace, :preserve) ||
-        throw(ArgumentError("`malformed` must be `:replace` or `:preserve`"))
+    malformed in (:replace, :error) ||
+        throw(ArgumentError("`malformed` must be `:replace` or `:error`"))
     create && mkpath(dirname(usage_file))
 
     return FileWatching.mkpidlock(usage_file * ".pid", stale_age = 3) do
         usage = if isfile(usage_file)
             parsed = TOML.tryparsefile(usage_file)
             if parsed isa TOML.ParserError
-                @warn "Failed to parse usage file `$usage_file`." exception = parsed
-                malformed === :preserve && return nothing
+                malformed === :error && pkgerror(
+                    "The usage log `$usage_file` is malformed, so it is unknown what is still in use: ",
+                    sprint(showerror, parsed),
+                    "\nRepair the file, or delete it if the projects recorded in it no longer matter."
+                )
+                @warn "Failed to parse usage file `$usage_file`, ignoring." exception = parsed
                 Dict{String, Any}()
             else
                 parsed::Dict{String, Any}
@@ -896,7 +898,6 @@ function with_usage_file(
             throw(ArgumentError("Usage file `$usage_file` does not exist"))
         end
         result = f(usage)
-        result === nothing && return nothing
         atomic_toml_write(usage_file, usage, sorted = true)
         return result
     end
@@ -913,6 +914,7 @@ function usage_time(info, usage_file::AbstractString, source_file::AbstractStrin
     return try
         Dates.DateTime(info["time"])
     catch err
+        err isa InterruptException && rethrow()
         @warn(
             "Usage file `$usage_file` has an invalid `time` entry for `$source_file`. " *
                 "Marking as used `now()`.",
@@ -935,31 +937,19 @@ function usage_parents(info, usage_file::AbstractString, source_file::AbstractSt
 end
 
 """
-    foreach_usage_entry(f, usage, usage_file) -> Bool
+    foreach_usage_entry(f, usage)
 
 Call `f(source_file, entry)` for every usage record in the TOML-parsed `usage` log.
-Return `false` and warn if an entry is not an array of TOML tables; otherwise return
-`true` after visiting every record.
+If a value is not an array of records, call `f(source_file, nothing)`, so that it is
+treated like a record without any information instead of being lost.
 """
-function foreach_usage_entry(
-        f::Function,
-        usage::Dict{String, Any},
-        usage_file::AbstractString,
-    )
+function foreach_usage_entry(f::Function, usage::Dict{String, Any})
     for (source_file, entries) in usage
-        if !(entries isa AbstractVector)
-            @warn "Usage file `$usage_file` has an invalid entry for `$source_file`."
-            return false
-        end
-        for entry in entries
-            if !(entry isa Dict{String, Any})
-                @warn "Usage file `$usage_file` has an invalid usage record for `$source_file`."
-                return false
-            end
+        for entry in (entries isa AbstractVector ? entries : Any[nothing])
             f(source_file, entry)
         end
     end
-    return true
+    return
 end
 
 function write_env_usage(
@@ -979,7 +969,7 @@ function write_env_usage(
         with_usage_file(usage_file; create = true, malformed = :replace) do usage
             # keep only latest usage info
             condensed_usage = Dict{String, Vector{Dict}}()
-            foreach_usage_entry(usage, usage_file) do source_file, info
+            foreach_usage_entry(usage) do source_file, info
                 time = usage_time(info, usage_file, source_file)
                 previous = get(condensed_usage, source_file, nothing)
                 if previous === nothing || time > only(previous)["time"]

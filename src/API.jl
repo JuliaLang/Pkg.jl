@@ -812,16 +812,17 @@ function gc(ctx::Context = Context(); collect_delay::Union{Period, Nothing} = no
     # Collect both last known usage dates, as well as parent projects for each scratch space
     scratch_usage_by_depot = UsageByDepotDict()
     scratch_parents_by_depot = Dict{String, Dict{String, Set{String}}}()
-    unknown_scratch_parents_by_depot = Dict{String, Set{String}}()
+    # Scratch spaces whose log entry does not tell which projects use them; these are kept
+    scratch_dirs_with_unknown_parents = Set{String}()
 
-    function condense_index_usage(usage_file::String)
-        return Types.with_usage_file(usage_file; create = false, malformed = :preserve) do entries
+    function condense_index_usage(usage_file::String)::UsageDict
+        isfile(usage_file) || return UsageDict()
+        return Types.with_usage_file(usage_file; create = false, malformed = :error) do entries
             usage = UsageDict()
-            valid_usage = Types.foreach_usage_entry(entries, usage_file) do filename, info
+            Types.foreach_usage_entry(entries) do filename, info
                 time = Types.usage_time(info, usage_file, filename)
                 usage[filename] = max(get(usage, filename, DateTime(0)), time)
             end
-            valid_usage || return nothing
             filter!(((path, _),) -> Pkg.isfile_nothrow(path), usage)
             empty!(entries)
             merge!(entries, Dict(path => [Dict("time" => time)] for (path, time) in usage))
@@ -836,35 +837,21 @@ function gc(ctx::Context = Context(); collect_delay::Union{Period, Nothing} = no
         # Keep the latest timestamp for every manifest that still exists, then replace
         # the manifest log with that condensed representation.
         manifest_usage_file = joinpath(logdir(depot), "manifest_usage.toml")
-        manifest_usage_result = if isfile(manifest_usage_file)
-            condense_index_usage(manifest_usage_file)
-        else
-            UsageDict()
-        end
-        manifest_usage_result === nothing && return
-        manifest_usage = manifest_usage_result::UsageDict
-        manifest_usage_by_depot[depot] = manifest_usage
+        manifest_usage_by_depot[depot] = condense_index_usage(manifest_usage_file)
 
         # Apply the same latest-timestamp condensation to extant Artifacts.toml files.
         artifact_usage_file = joinpath(logdir(depot), "artifact_usage.toml")
-        artifact_usage_result = if isfile(artifact_usage_file)
-            condense_index_usage(artifact_usage_file)
-        else
-            UsageDict()
-        end
-        artifact_usage_result === nothing && return
-        artifact_usage = artifact_usage_result::UsageDict
-        artifact_usage_by_depot[depot] = artifact_usage
+        artifact_usage_by_depot[depot] = condense_index_usage(artifact_usage_file)
 
         # Merge scratch timestamps and parent projects, discard missing scratchspaces
         # and parents, and atomically rewrite the remaining live associations.
         scratch_usage_file = joinpath(logdir(depot), "scratch_usage.toml")
-        scratch_usage_result = if isfile(scratch_usage_file)
-            Types.with_usage_file(scratch_usage_file; create = false, malformed = :preserve) do entries
+        scratch_usage, scratch_parents, unknown_parents_scratch_dirs = if isfile(scratch_usage_file)
+            Types.with_usage_file(scratch_usage_file; create = false, malformed = :error) do entries
                 usage = UsageDict()
                 parents = Dict{String, Set{String}}()
                 unknown_parents = Set{String}()
-                valid_usage = Types.foreach_usage_entry(entries, scratch_usage_file) do filename, info
+                Types.foreach_usage_entry(entries) do filename, info
                     time = Types.usage_time(info, scratch_usage_file, filename)
                     usage[filename] = max(get(usage, filename, DateTime(0)), time)
                     entry_parents = Types.usage_parents(info, scratch_usage_file, filename)
@@ -874,9 +861,9 @@ function gc(ctx::Context = Context(); collect_delay::Union{Period, Nothing} = no
                         union!(get!(Set{String}, parents, filename), entry_parents)
                     end
                 end
-                valid_usage || return nothing
                 filter!(((path, time),) -> Pkg.isdir_nothrow(path), usage)
                 filter!(pair -> first(pair) in keys(usage), parents)
+                filter!(in(keys(usage)), unknown_parents)
                 expanded_usage = Dict{String, Any}()
                 for (path, time) in usage
                     path in unknown_parents && continue
@@ -895,7 +882,7 @@ function gc(ctx::Context = Context(); collect_delay::Union{Period, Nothing} = no
                 # Retain records with unknown parents unchanged: they cannot safely be
                 # condensed or considered orphaned until a later valid writer repairs them.
                 for path in unknown_parents
-                    haskey(entries, path) && (expanded_usage[path] = entries[path])
+                    expanded_usage[path] = entries[path]
                 end
                 empty!(entries)
                 merge!(entries, expanded_usage)
@@ -904,24 +891,19 @@ function gc(ctx::Context = Context(); collect_delay::Union{Period, Nothing} = no
         else
             (UsageDict(), Dict{String, Set{String}}(), Set{String}())
         end
-        scratch_usage_result === nothing && return
-        scratch_usage, scratch_parents, unknown_scratch_parents = scratch_usage_result
         scratch_usage_by_depot[depot] = scratch_usage
         scratch_parents_by_depot[depot] = scratch_parents
-        unknown_scratch_parents_by_depot[depot] = unknown_scratch_parents
+        union!(scratch_dirs_with_unknown_parents, unknown_parents_scratch_dirs)
     end
 
     # Combine the per-depot live paths for the mark-and-sweep phase below.
     all_manifest_tomls = Set(unique_usage_paths(manifest_usage_by_depot))
     all_artifact_tomls = Set(unique_usage_paths(artifact_usage_by_depot))
-    all_unknown_scratch_parents = Set(
-        f for (_, paths) in unknown_scratch_parents_by_depot for f in paths
-    )
     # Unknown-parent records are deliberately excluded from the condensed usage map,
     # but must still enter marking so `process_scratchspace` can preserve them.
     all_scratch_dirs = union(
         Set(unique_usage_paths(scratch_usage_by_depot)),
-        all_unknown_scratch_parents,
+        scratch_dirs_with_unknown_parents,
     )
 
     function process_manifest_pkgs(path)
@@ -992,7 +974,7 @@ function gc(ctx::Context = Context(); collect_delay::Union{Period, Nothing} = no
     end
 
     function process_scratchspace(path, pkgs_to_delete)
-        path in all_unknown_scratch_parents && return [path]
+        path in scratch_dirs_with_unknown_parents && return [path]
 
         # Find all parents of this path
         parents = String[]

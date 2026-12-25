@@ -2741,7 +2741,8 @@ pkg_scratchpath() = joinpath(depots1(), "scratchspaces", PkgUUID)
 function write_scratch_usage(scratch::AbstractString, parent_project::AbstractString)
     usage_file = joinpath(logdir(), "scratch_usage.toml")
     try
-        Types.with_usage_file(usage_file; create = true, malformed = :replace) do usage
+        # Replacing a malformed log would make `gc` delete the scratch spaces of other packages
+        Types.with_usage_file(usage_file; create = true, malformed = :error) do usage
             parents = Set{String}([parent_project])
             for info in get(usage, scratch, [])
                 existing_parents = Types.usage_parents(info, usage_file, scratch)
