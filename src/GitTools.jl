@@ -151,10 +151,18 @@ function checkout_tree_to_path(repo::LibGit2.GitRepo, tree::LibGit2.GitObject, p
 end
 
 # libgit2 does not show the message the server sends with an authentication failure (#2701)
-function auth_hint(err::LibGit2.GitError)
+function auth_hint(err::LibGit2.GitError, url::AbstractString)
     auth_failed = err.code == LibGit2.Error.EAUTH ||
-        (err.class == LibGit2.Error.HTTP && occursin(r"\b40[13]\b", err.msg))
+        (err.class == LibGit2.Error.HTTP && occursin(r"\b40[13]\b", err.msg)) ||
+        # a credential prompt that was cancelled, or that could not be answered since stdin is closed
+        (err.class == LibGit2.Error.Callback && err.code == LibGit2.Error.EUSER)
     auth_failed || return ""
+    # `ssh://host/path` or the scp-like `user@host:path`, unless git's `insteadOf` turned it into HTTPS
+    if err.class != LibGit2.Error.HTTP && (startswith(url, "ssh://") || !occursin("://", url))
+        return "\nSSH authentication failed. Load the key into `ssh-agent` with `ssh-add`, or set \
+            `JULIA_PKG_USE_CLI_GIT=true` to use the `git` command line client, which reads `~/.ssh/config` \
+            and supports more key types."
+    end
     return "\nAuthentication failed or access was denied. Note that GitHub and other hosts do not accept \
         account passwords for git over HTTPS: use a personal access token as the password, use an SSH URL, \
         or set `JULIA_PKG_USE_CLI_GIT=true` to use the `git` command line client and its credential helpers."
@@ -226,7 +234,7 @@ function clone(io::IO, url, source_path; @nospecialize(header::Union{Nothing, Ab
                 (err.class == LibGit2.Error.Repository && err.code == LibGit2.Error.ENOTFOUND)
             Pkg.Types.pkgerror("git repository not found at `$(url)`: ($(err.msg))")
         else
-            Pkg.Types.pkgerror("failed to clone from $(url): ($(err.msg))", auth_hint(err))
+            Pkg.Types.pkgerror("failed to clone from $(url): ($(err.msg))", auth_hint(err, url))
         end
     finally
         Base.shred!(credentials)
@@ -301,7 +309,7 @@ function fetch(io::IO, repo::LibGit2.GitRepo, @nospecialize(remoteurl::Union{Not
         if (err.class == LibGit2.Error.Repository && err.code == LibGit2.Error.ERROR)
             Pkg.Types.pkgerror("Git repository not found at '$(remoteurl)': ($(err.msg))")
         else
-            Pkg.Types.pkgerror("failed to fetch from $(remoteurl): ($(err.msg))", auth_hint(err))
+            Pkg.Types.pkgerror("failed to fetch from $(remoteurl): ($(err.msg))", auth_hint(err, remoteurl))
         end
     finally
         Base.shred!(credentials)

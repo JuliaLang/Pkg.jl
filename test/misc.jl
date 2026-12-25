@@ -3,6 +3,7 @@ using ..Pkg
 using Test
 using Pkg.Types: PkgError
 using UUIDs
+import LibGit2
 
 @testset "inference" begin
     f1() = Pkg.Types.STDLIBS_BY_VERSION
@@ -343,6 +344,27 @@ end
 
     # Longer than PATH_MAX: must answer, not raise
     @test !is_local_repo("https://user:" * "x"^5000 * "@example.com/repo.git")
+end
+
+@testset "auth_hint" begin
+    auth_hint = Pkg.GitTools.auth_hint
+    LG = LibGit2.Error
+    https_url = "https://github.com/JuliaLang/Example.jl.git"
+    # issue #911: a cancelled (or unanswerable) credential prompt is an authentication failure
+    cancelled = LibGit2.GitError(LG.Callback, LG.EUSER, "Aborting, user cancelled credential request.")
+    denied = LibGit2.GitError(LG.Callback, LG.EAUTH, "All authentication methods have failed.")
+    for err in (cancelled, denied)
+        for url in ("git@github.com:JuliaLang/Example.jl.git", "ssh://git@github.com/JuliaLang/Example.jl.git")
+            hint = auth_hint(err, url)
+            @test occursin("ssh-agent", hint)
+            @test occursin("JULIA_PKG_USE_CLI_GIT=true", hint)
+        end
+        @test occursin("personal access token", auth_hint(err, https_url))
+    end
+    # an SSH URL that git's `insteadOf` rewrites to HTTPS
+    forbidden = LibGit2.GitError(LG.HTTP, LG.ERROR, "unexpected http status code: 403")
+    @test occursin("personal access token", auth_hint(forbidden, "git@github.com:JuliaLang/Example.jl.git"))
+    @test isempty(auth_hint(LibGit2.GitError(LG.Net, LG.ERROR, "failed to resolve address"), https_url))
 end
 
 end # module

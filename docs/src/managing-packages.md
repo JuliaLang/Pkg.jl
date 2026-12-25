@@ -228,6 +228,10 @@ If you want to add a package using the SSH-based `git` protocol, you have to use
   [92a963f6] + ImportMacros v1.0.0 `git@github.com:fredrikekre/ImportMacros.jl.git#master`
 ```
 
+By default the SSH key is taken from `ssh-agent`, or else from the file given by the environment variable `SSH_KEY_PATH`
+(`~/.ssh/id_rsa` or `~/.ssh/id_ecdsa` if it is not set). If authentication fails even though the `git` command works with the same URL, set
+the environment variable `JULIA_PKG_USE_CLI_GIT=true` to make Pkg use the `git` command, which also reads `~/.ssh/config`.
+
 
 #### Adding a package in a subdirectory of a repository
 
