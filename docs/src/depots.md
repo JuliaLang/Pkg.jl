@@ -17,6 +17,53 @@ the depots when packages are removed after a delay. However you may want to manu
 remove old `.julia/compiled/` subdirectories if you have any that reside for older Julia
 versions that you no longer use (hence have not been run to tidy themselves up).
 
+## Recovering from a corrupted depot
+
+Files in a depot can get damaged, for example by a full disk or an interrupted process. Typical
+signs are packages that fail to load because of missing files. `Pkg.instantiate()` does not repair
+this by itself: it only checks that the directory of a package or artifact exists, not what is in it.
+
+Most of a depot can be downloaded or generated again. Close all Julia sessions and move the damaged
+part out of the depot, rather than deleting it, so that you can put it back if something is missing.
+The first entry of `DEPOT_PATH`, `~/.julia` by default, is the depot that Pkg installs to.
+
+If you know which package or artifact is damaged, move only its directory:
+`packages/<name>` or `artifacts/<hash>`. Otherwise, move these directories:
+
+| Directory    | Content                                   | Restored by                                    |
+|:-------------|:------------------------------------------|:-----------------------------------------------|
+| `packages`   | source code of installed packages         | `Pkg.instantiate()`                            |
+| `artifacts`  | binaries and data used by packages        | `Pkg.instantiate()`, or on first use if lazy   |
+| `clones`     | git repositories of packages added by URL | the next operation that needs them             |
+| `compiled`   | precompilation caches                     | precompilation, when packages are loaded       |
+| `registries` | package registries                        | `Pkg.instantiate()`, see below                 |
+
+!!! warning
+    Some of the content cannot be restored by Pkg. Copy these back from the backup if you use them:
+
+    - `artifacts/Overrides.toml`, if you [override artifact locations](@ref Overriding-artifact-locations).
+    - Artifacts made with `create_artifact` that were never uploaded anywhere.
+    - Registries with local changes that were not pushed.
+
+For example, on Linux and macOS:
+
+```bash
+mkdir ~/julia_depot_backup && cd ~/.julia &&
+    mv packages artifacts clones compiled registries ~/julia_depot_backup/
+```
+
+Then start the Julia REPL, ignoring any error from a startup file that loads packages, and run
+`Pkg.instantiate()` in each environment you use, starting with the default one. This needs an internet
+connection. It installs the versions recorded in the manifest, so the environments do not change. If there
+are no registries, Pkg installs the default ones, but you may have to add others yourself with
+`pkg> registry add`. Installed [apps](@ref Apps) are restored with `pkg> app update`, which can also
+update them.
+
+Leave the other directories alone. They hold data that Pkg cannot restore, such as your packages under
+development in `dev`, your named environments in `environments`, your settings in `config` and `prefs`, and
+the REPL history in `logs`. If you installed Julia with `juliaup`, Julia itself can also be in this depot,
+which is another reason not to remove all of `~/.julia`.
+
 ## Configuring the depot path with `JULIA_DEPOT_PATH`
 
 The depot path can be configured using the `JULIA_DEPOT_PATH` environment variable,
