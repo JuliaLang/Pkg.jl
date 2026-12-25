@@ -859,7 +859,103 @@ end
 write_env_usage(source_file::AbstractString, usage_filepath::AbstractString) =
     write_env_usage([source_file], usage_filepath)
 
-function write_env_usage(source_files, usage_filepath::AbstractString)
+"""
+    with_usage_file(f, usage_file; create, malformed)
+
+Run `f` with the parsed contents of a usage log while holding that log's pidfile lock.
+Changes made by `f` to the parsed `Dict` are atomically written back after it returns.
+A missing log is created only when `create` is true; otherwise this function throws.
+For malformed TOML, `malformed = :replace` starts `f` with an empty log, while
+`malformed = :error` throws a `PkgError` and leaves the file untouched.
+"""
+function with_usage_file(
+        f::Function,
+        usage_file::AbstractString;
+        create::Bool,
+        malformed::Symbol,
+    )
+    malformed in (:replace, :error) ||
+        throw(ArgumentError("`malformed` must be `:replace` or `:error`"))
+    create && mkpath(dirname(usage_file))
+
+    return FileWatching.mkpidlock(usage_file * ".pid", stale_age = 3) do
+        usage = if isfile(usage_file)
+            parsed = TOML.tryparsefile(usage_file)
+            if parsed isa TOML.ParserError
+                malformed === :error && pkgerror(
+                    "The usage log `$usage_file` is malformed, so it is unknown what is still in use: ",
+                    sprint(showerror, parsed),
+                    "\nRepair the file, or delete it if the projects recorded in it no longer matter."
+                )
+                @warn "Failed to parse usage file `$usage_file`, ignoring." exception = parsed
+                Dict{String, Any}()
+            else
+                parsed::Dict{String, Any}
+            end
+        elseif create
+            Dict{String, Any}()
+        else
+            throw(ArgumentError("Usage file `$usage_file` does not exist"))
+        end
+        result = f(usage)
+        atomic_toml_write(usage_file, usage, sorted = true)
+        return result
+    end
+end
+
+function usage_time(info, usage_file::AbstractString, source_file::AbstractString)
+    if !(info isa AbstractDict) || !haskey(info, "time")
+        @warn(
+            "Usage file `$usage_file` has a missing `time` entry for `$source_file`. " *
+                "Marking as used `now()`."
+        )
+        return Dates.now()
+    end
+    return try
+        Dates.DateTime(info["time"])
+    catch err
+        err isa InterruptException && rethrow()
+        @warn(
+            "Usage file `$usage_file` has an invalid `time` entry for `$source_file`. " *
+                "Marking as used `now()`.",
+            exception = err
+        )
+        Dates.now()
+    end
+end
+
+function usage_parents(info, usage_file::AbstractString, source_file::AbstractString)
+    parents = info isa AbstractDict ? get(info, "parent_projects", nothing) : nothing
+    if parents isa AbstractVector && all(parent -> parent isa AbstractString, parents)
+        return Set{String}(parents)
+    end
+    @warn(
+        "Usage file `$usage_file` has an invalid `parent_projects` entry for `$source_file`. " *
+            "Preserving the scratchspace conservatively."
+    )
+    return nothing
+end
+
+"""
+    foreach_usage_entry(f, usage)
+
+Call `f(source_file, entry)` for every usage record in the TOML-parsed `usage` log.
+If a value is not an array of records, call `f(source_file, nothing)`, so that it is
+treated like a record without any information instead of being lost.
+"""
+function foreach_usage_entry(f::Function, usage::Dict{String, Any})
+    for (source_file, entries) in usage
+        for entry in (entries isa AbstractVector ? entries : Any[nothing])
+            f(source_file, entry)
+        end
+    end
+    return
+end
+
+function write_env_usage(
+        source_files::AbstractVector{<:AbstractString},
+        usage_filepath::AbstractString,
+    )
     # Don't record ghost usage
     source_files = filter(isfile, source_files)
     isempty(source_files) && return
@@ -870,55 +966,25 @@ function write_env_usage(source_files, usage_filepath::AbstractString)
     # Usage logging is best effort (it only informs `Pkg.gc`), so IO errors, e.g. from
     # the pidfile lock on a network filesystem, must not fail the calling operation.
     try
-        _write_env_usage(source_files, usage_file, timestamp)
+        with_usage_file(usage_file; create = true, malformed = :replace) do usage
+            # keep only latest usage info
+            condensed_usage = Dict{String, Vector{Dict}}()
+            foreach_usage_entry(usage) do source_file, info
+                time = usage_time(info, usage_file, source_file)
+                previous = get(condensed_usage, source_file, nothing)
+                if previous === nothing || time > only(previous)["time"]
+                    condensed_usage[source_file] = [Dict("time" => time)]
+                end
+            end
+            # Record new usage after condensing so every written entry has one timestamp.
+            for source_file in source_files
+                condensed_usage[source_file] = [Dict("time" => timestamp)]
+            end
+            copy!(usage, condensed_usage)
+        end
     catch err
         err isa InterruptException && rethrow()
         @warn "Failed to record usage in `$usage_file`, ignoring." exception = err maxlog = 1
-    end
-    return
-end
-
-function _write_env_usage(source_files, usage_file::String, timestamp::DateTime)
-    # Ensure that log dir exists
-    !ispath(dirname(usage_file)) && mkpath(dirname(usage_file))
-
-    ## Atomically write usage file using process id locking
-    FileWatching.mkpidlock(usage_file * ".pid", stale_age = 3) do
-        usage = if isfile(usage_file)
-            try
-                TOML.parsefile(usage_file)
-            catch err
-                @warn "Failed to parse usage file `$usage_file`, ignoring." err
-                Dict{String, Any}()
-            end
-        else
-            Dict{String, Any}()
-        end
-
-        # record new usage
-        for source_file in source_files
-            usage[source_file] = [Dict("time" => timestamp)]
-        end
-
-        # keep only latest usage info
-        for k in keys(usage)
-            times = map(usage[k]) do d
-                if haskey(d, "time")
-                    Dates.DateTime(d["time"])
-                else
-                    # if there's no time entry because of a write failure be conservative and mark it as being used now
-                    @debug "Usage file `$usage_file` has a missing `time` entry for `$k`. Marking as used `now()`"
-                    Dates.now()
-                end
-            end
-            usage[k] = [Dict("time" => maximum(times)::Dates.DateTime)]
-        end
-
-        try
-            atomic_toml_write(usage_file, usage, sorted = true)
-        catch err
-            @error "Failed to write valid usage file `$usage_file`" exception = err
-        end
     end
     return
 end
