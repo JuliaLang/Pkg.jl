@@ -948,6 +948,9 @@ function looks_like_commit_hash(rev::AbstractString)
     return occursin(r"^[0-9a-f]{7,40}$"i, rev)
 end
 
+# Longer numbers are taken to be commit hashes
+looks_like_pr_number(rev::AbstractString) = occursin(r"^[1-9][0-9]{0,5}$", rev)
+
 function relative_project_path(project_file::String, path::String)
     # compute path relative the project
     # keep a path inside the project as given, so that symlinks in it are preserved (#4636)
@@ -1141,7 +1144,8 @@ end
 # `fetched_branches` holds the (repo cache path, branch) pairs already fetched during the current
 # operation, so that several packages tracking the same branch of the same repo (e.g. a monorepo)
 # only fetch it once.
-function handle_repo_add!(ctx::Context, pkg::PackageSpec; fetched_branches::Set{Tuple{String, String}} = Set{Tuple{String, String}}())
+# `allow_pr_number` is for revs given by the user: it can change `pkg.repo.rev`, which has to match a rev from `[sources]`
+function handle_repo_add!(ctx::Context, pkg::PackageSpec; fetched_branches::Set{Tuple{String, String}} = Set{Tuple{String, String}}(), allow_pr_number::Bool = false)
     # The first goal is to populate pkg.repo.source if that wasn't given explicitly
     if pkg.repo.source === nothing
         @assert pkg.repo.rev !== nothing
@@ -1255,6 +1259,15 @@ function handle_repo_add!(ctx::Context, pkg::PackageSpec; fetched_branches::Set{
                     GitTools.fetch(ctx.io, repo, repo_source_typed; refspecs = refspecs_fallback)
                     obj_branch = get_object_or_branch(repo, rev_or_hash)
                 end
+                # `Package#123` falls back to pull request 123, whose ref the broad fetch above got if it exists
+                if obj_branch === nothing && allow_pr_number && looks_like_pr_number(rev_or_hash_str)
+                    pr_rev = "pull/$(rev_or_hash_str)/head"
+                    obj_branch = get_object_or_branch(repo, pr_rev)
+                    if obj_branch === nothing
+                        pkgerror("Did not find a branch, tag, commit or pull request `$(rev_or_hash_str)` in repository `$(repo_source_typed)`")
+                    end
+                    rev_or_hash = pkg.repo.rev = pr_rev
+                end
                 if obj_branch === nothing
                     if pkg.tree_hash === nothing
                         pkgerror("Did not find rev $(rev_or_hash) in repository `$(repo_source_typed)`")
@@ -1335,7 +1348,7 @@ function handle_repos_add!(ctx::Context, pkgs::AbstractVector{PackageSpec})
     new_uuids = Set{UUID}()
     fetched_branches = Set{Tuple{String, String}}()
     for pkg in pkgs
-        handle_repo_add!(ctx, pkg; fetched_branches) && push!(new_uuids, pkg.uuid)
+        handle_repo_add!(ctx, pkg; fetched_branches, allow_pr_number = true) && push!(new_uuids, pkg.uuid)
         @assert pkg.name !== nothing && pkg.uuid !== nothing && pkg.tree_hash !== nothing
     end
     return new_uuids
@@ -1397,9 +1410,15 @@ function get_object_or_branch(repo, rev)
     end
     try
         gitobject = LibGit2.GitObject(repo, rev)
-        return gitobject, false
+        # A short number can also happen to abbreviate the hash of a file or directory
+        is_other_object = looks_like_pr_number(rev) && gitobject isa Union{LibGit2.GitBlob, LibGit2.GitTree} &&
+            startswith(string(LibGit2.GitHash(gitobject)), rev)
+        is_other_object || return gitobject, false
     catch err
-        err isa LibGit2.GitError && err.code == LibGit2.Error.ENOTFOUND || rethrow()
+        err isa LibGit2.GitError || rethrow()
+        # or be too short or ambiguous as an abbreviated hash
+        err.code == LibGit2.Error.ENOTFOUND ||
+            (err.code == LibGit2.Error.EAMBIGUOUS && looks_like_pr_number(rev)) || rethrow()
     end
     return nothing
 end
