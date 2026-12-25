@@ -533,6 +533,14 @@ end
     end
 end
 
+@testset "entryfile survives reading and writing a manifest" begin
+    uuid = UUID("7876af07-990d-54b4-ab0e-23690620f79a")
+    m = Pkg.Types.Manifest()
+    m[uuid] = Pkg.Types.PackageEntry(; name = "Example", uuid, path = "Example", entryfile = "src/Custom.jl")
+    m2 = Pkg.Types.read_manifest(IOBuffer(sprint(Pkg.Types.write_manifest, m)))
+    @test m2[uuid].entryfile == "src/Custom.jl"
+end
+
 @testset "Manifest registry tracking" begin
     @testset "Manifest format upgraded to 2.1 when registries tracked" begin
         isolate(loaded_depot = true) do

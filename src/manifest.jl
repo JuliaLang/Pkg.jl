@@ -254,6 +254,7 @@ end
                     uuid = read_field("uuid", nothing, info, safe_uuid)::UUID
                     entry.version = read_field("version", nothing, info, safe_version)
                     entry.path = read_field("path", nothing, info, safe_path)
+                    entry.entryfile = read_field("entryfile", nothing, info, identity)
                     entry.repo.source = read_field("repo-url", nothing, info, identity)
                     entry.repo.rev = read_field("repo-rev", nothing, info, identity)
                     entry.repo.subdir = read_field("repo-subdir", nothing, info, identity)
