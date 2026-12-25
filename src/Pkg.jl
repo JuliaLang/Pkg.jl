@@ -237,6 +237,9 @@ The result is a `Dict` that maps a package UUID to a `PackageInfo` struct repres
 If `workspace` is `true`, the dependency graphs of all projects in the workspace are
 included, not just that of the active project.
 
+!!! compat "Julia 1.14"
+    The `workspace` keyword argument requires at least Julia 1.14.
+
 # `PackageInfo` fields
 
 | Field                 | Description                                                                       |
@@ -266,6 +269,9 @@ Request a `ProjectInfo` struct which contains information about the active proje
 If `workspace` is `true`, `dependencies` contains the merged direct dependencies of all
 workspace projects. Other fields still describe the active project.
 
+!!! compat "Julia 1.14"
+    The `workspace` keyword argument requires at least Julia 1.14.
+
 # `ProjectInfo` fields
 
 | Field          | Description                                                                                 |
@@ -275,7 +281,7 @@ workspace projects. Other fields still describe the active project.
 | `version`      | The project's version                                                                       |
 | `ispackage`    | Whether the project is a package (has a name and uuid)                                      |
 | `dependencies` | The project's direct dependencies as a `Dict` which maps dependency name to dependency UUID |
-| `sources`      | The project's source overrides                                                               |
+| `sources`      | The project's source overrides                                                              |
 | `path`         | The location of the project file which defines the active project                           |
 """
 const project = API.project

@@ -33,7 +33,7 @@ Pkg v1.14 Release Notes
   session, `Pkg.status` and offline resolution no longer run hooks, hooks run at the parent's optimization level
   so that dependencies they precompile are reusable, and a hook that loads its own package is an error. ([#4747])
 - `Pkg.dependencies` and `Pkg.project` now accept a `workspace::Bool=false` keyword argument.
-  With `workspace=true`, they include all workspace projects rather than only the active project.
+  With `workspace=true`, they include all workspace projects rather than only the active project. ([#4719])
 - `Pkg.instantiate` now accepts an `update_on_mismatch::Bool` keyword argument (and a corresponding `-u` /
   `--update_on_mismatch` REPL flag) that falls back to `Pkg.update()` when the manifest does not match the project
   or was resolved with a different Julia minor version, instead of warning or erroring. Useful for tooling and
@@ -293,6 +293,7 @@ Pkg v1.7 Release Notes
 [#4287]: https://github.com/JuliaLang/Pkg.jl/pull/4287
 [#4678]: https://github.com/JuliaLang/Pkg.jl/pull/4678
 [#4679]: https://github.com/JuliaLang/Pkg.jl/pull/4679
+[#4719]: https://github.com/JuliaLang/Pkg.jl/pull/4719
 [#4747]: https://github.com/JuliaLang/Pkg.jl/pull/4747
 [#4738]: https://github.com/JuliaLang/Pkg.jl/pull/4738
 [#4777]: https://github.com/JuliaLang/Pkg.jl/pull/4777
