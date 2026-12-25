@@ -576,6 +576,7 @@ function up(
         skip_writing_project::Bool = false,
         workspace::Bool = false,
         lazy::Bool = false,
+        download_loadable_only::Bool = false,
         kwargs...
     )
     Context!(ctx; kwargs...)
@@ -602,7 +603,7 @@ function up(
     for pkg in pkgs
         update_source_if_set(ctx.env, pkg)
     end
-    Operations.up(ctx, pkgs, level; skip_writing_project, preserve, lazy)
+    Operations.up(ctx, pkgs, level; skip_writing_project, preserve, lazy, download_loadable_only)
     return
 end
 
@@ -1527,12 +1528,14 @@ function instantiate(
         Types.write_project(Dict("deps" => deps), ctx.env.project_file)
         return instantiate(Context(); manifest = manifest, update_registry = update_registry, verbose = verbose, platform = platform, allow_build = allow_build, allow_autoprecomp = allow_autoprecomp, workspace = workspace, julia_version_strict = julia_version_strict, update_on_mismatch = update_on_mismatch, kwargs...)
     end
+    # `up` resolves the whole workspace, but only the active project's dependencies are needed
+    download_loadable_only = !workspace && !isempty(ctx.env.workspace)
     if (!isfile(ctx.env.manifest_file) && manifest === nothing) || manifest == false
         # given no manifest exists, only allow invoking a registry update if there are project deps
         allow_registry_update = isfile(ctx.env.project_file) && !isempty(ctx.env.project.deps)
         # `up` always updates the registries; skip that if done earlier in this session
         update_registry && allow_registry_update && Operations.update_registries(ctx; force = false)
-        up(ctx; update_registry = false)
+        up(ctx; update_registry = false, download_loadable_only)
         allow_autoprecomp && Pkg._auto_precompile(ctx; already_instantiated = true, workspace)
         return
     end
@@ -1551,7 +1554,7 @@ function instantiate(
             saved_initial_snapshot[] = true
         end
         printpkgstyle(ctx.io, :Update, "manifest does not match project or Julia version, falling back to `Pkg.update()`", color = Base.info_color())
-        up(ctx; update_registry, mode = workspace ? PKGMODE_MANIFEST : PKGMODE_PROJECT)
+        up(ctx; update_registry, mode = workspace ? PKGMODE_MANIFEST : PKGMODE_PROJECT, download_loadable_only)
         allow_autoprecomp && Pkg._auto_precompile(ctx; already_instantiated = true, workspace)
         return
     end
