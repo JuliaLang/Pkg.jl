@@ -256,6 +256,19 @@ function print_pkg_suggestions(ctx::Context, pkgs::Vector{Symbol})
     return
 end
 
+# Discard what was typed before a prompt was shown, so that it is not taken as the answer
+function discard_pending_input(io::Base.TTY)
+    @static if Sys.iswindows()
+        ccall(:FlushConsoleInputBuffer, stdcall, Cint, (Base.OS_HANDLE,), Base._fd(io))
+    else
+        TCIFLUSH = Sys.islinux() ? 0 : 1
+        ccall(:tcflush, Cint, (Base.OS_HANDLE, Cint), Base._fd(io), TCIFLUSH)
+    end
+    bytesavailable(io) > 0 && readavailable(io)
+    return
+end
+discard_pending_input(::IO) = nothing # piped input is meant as the answer
+
 function try_prompt_pkg_add(pkgs::Vector{Symbol})
     ctx = try
         Context()
@@ -308,6 +321,7 @@ function try_prompt_pkg_add(pkgs::Vector{Symbol})
             println(ctx.io, line)
         end
         printstyled(ctx.io, " └ "; color = :green)
+        discard_pending_input(stdin)
         Base.prompt(stdin, ctx.io, "(y/n/o)", default = "y")
     catch err
         if err isa InterruptException # if ^C is entered
