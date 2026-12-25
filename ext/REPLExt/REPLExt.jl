@@ -377,14 +377,12 @@ function try_prompt_pkg_add(pkgs::Vector{Symbol})
 end
 
 function prompt_to_disambiguate_name(name, repo_infos)
-    # prompt for which UUID was intended:
-    menu = TerminalMenus.RadioMenu(String["Registry: $(value[1]) - Repo: $(value[2]) - UUID: $(value[3])" for value in repo_infos])
+    isinteractive() && stdin isa Base.TTY && stdout isa Base.TTY || return nothing
+    width = displaysize(stdout)[2] - 4 # a wrapped option garbles the menu
+    options = [rtruncate("UUID: $uuid - Registry: $registry - Repo: $repo", width) for (registry, repo, uuid) in repo_infos]
+    menu = TerminalMenus.RadioMenu(options; charset = :ascii)
     choice = TerminalMenus.request("There are multiple registered `$name` packages, choose one:", menu)
-    return if choice == -1
-        nothing
-    else
-        repo_infos[choice]
-    end
+    return choice == -1 ? nothing : repo_infos[choice]
 end
 
 # A named function, unlike a closure in `__init__`, can have a precompile directive in precompile.jl

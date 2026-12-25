@@ -1592,43 +1592,38 @@ function setup_test_registries(dir)
 end
 
 @testset "ambiguous package name" begin
-    @testset "errors when hook is nothing" begin
-        temp_pkg_dir() do depot
-            previous_hook = Pkg.Types.name_disambiguation_hook[]
-            try
+    temp_pkg_dir() do depot
+        previous_hook = Pkg.Types.name_disambiguation_hook[]
+        try
+            regdir = mktempdir()
+            setup_test_registries(regdir)
+            Pkg.Registry.add(path = joinpath(regdir, "RegistryFoo1"))
+            Pkg.Registry.add(path = joinpath(regdir, "RegistryFoo2"))
+            err = PkgError("there are multiple registered `Example` packages, explicitly set the uuid")
+
+            @testset "errors when hook is nothing" begin
                 Pkg.Types.name_disambiguation_hook[] = nothing
-                regdir = mktempdir()
-                setup_test_registries(regdir)
-                Pkg.Registry.add(path = joinpath(regdir, "RegistryFoo1"))
-                Pkg.Registry.add(path = joinpath(regdir, "RegistryFoo2"))
-                @test_throws PkgError Pkg.add("Example")
-            finally
-                Pkg.Types.name_disambiguation_hook[] = previous_hook
+                @test_throws err Pkg.add("Example")
             end
-        end
-    end
-    @testset "calls hook if not nothing" begin
-        temp_pkg_dir() do depot
-            previous_hook = Pkg.Types.name_disambiguation_hook[]
-            try
+            @testset "errors when hook does not pick a package" begin
+                Pkg.Types.name_disambiguation_hook[] = Returns(nothing)
+                @test_throws err Pkg.add("Example")
+            end
+            @testset "uses the package that the hook picks" begin
                 hook_data = Ref{Any}(nothing)
                 Pkg.Types.name_disambiguation_hook[] = function (name, repo_infos)
                     hook_data[] = (; name, repo_infos)
-                    return nothing
+                    return repo_infos[2]
                 end
-                regdir = mktempdir()
-                setup_test_registries(regdir)
-                Pkg.Registry.add(path = joinpath(regdir, "RegistryFoo1"))
-                Pkg.Registry.add(path = joinpath(regdir, "RegistryFoo2"))
-                # This still errors, because my hook doesn't actually pick a
-                # package. If it did, then Pkg would go on to try to install the
-                # package, but the package doesn't actually exist.
-                @test_throws PkgError Pkg.add("Example")
-                @test !isnothing(hook_data[])
+                # `Pkg.add` would go on to install the package, but it does not really exist
+                pkgs = [Pkg.PackageSpec(name = "Example")]
+                Pkg.Types.registry_resolve!(Pkg.Registry.reachable_registries(), pkgs)
                 @test hook_data[].name == "Example"
-            finally
-                Pkg.Types.name_disambiguation_hook[] = previous_hook
+                @test ["RegistryFoo1", "RegistryFoo2"] ⊆ first.(hook_data[].repo_infos)
+                @test only(pkgs).uuid == hook_data[].repo_infos[2][3]
             end
+        finally
+            Pkg.Types.name_disambiguation_hook[] = previous_hook
         end
     end
 end
