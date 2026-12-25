@@ -668,6 +668,34 @@ end
     end
 end
 
+@testset "`registry up` warns about outdated registries in other depots (#3939)" begin
+    reg_uuid = "e9fceed0-5623-4384-aff0-6db4c442647a"
+    server = http_server() do sock, target
+        body = "/registry/$reg_uuid/$("1"^40)\n"
+        write(sock, "HTTP/1.1 200 OK\r\nContent-Length: $(sizeof(body))\r\nConnection: close\r\n\r\n$body")
+    end
+    try
+        temp_pkg_dir(; linked_reg = false) do dir
+            insert!(DEPOT_PATH, 2, joinpath(dir, "depot2"))
+            regpath = mkpath(joinpath(DEPOT_PATH[2], "registries", "Foo"))
+            write(joinpath(regpath, "Registry.toml"), "name = \"Foo\"\nuuid = \"$reg_uuid\"\n\n[packages]\n")
+            tree_info = joinpath(regpath, ".tree_info.toml")
+            withenv("JULIA_PKG_SERVER" => server.url) do
+                write(tree_info, "git-tree-sha1 = \"$("2"^40)\"\n")
+                @test_logs (:warn, r"`Foo`.*is outdated but was not updated") Pkg.Registry.update(; io = devnull)
+                @test_logs (:warn, r"`Foo`.*is outdated but was not updated") Pkg.Registry.update("Foo"; io = devnull)
+                @test_logs Pkg.Registry.update("Bar"; io = devnull)
+                # not for the update that is part of e.g. `Pkg.add`
+                @test_logs Pkg.Operations.update_registries(Pkg.Types.Context(io = devnull); force = true)
+                write(tree_info, "git-tree-sha1 = \"$("1"^40)\"\n")
+                @test_logs Pkg.Registry.update(; io = devnull)
+            end
+        end
+    finally
+        server.close()
+    end
+end
+
 @testset "gc runs git gc on registries" begin
     # Only run this test if git is available
     if Sys.which("git") !== nothing

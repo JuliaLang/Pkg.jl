@@ -3043,7 +3043,7 @@ end
 function update_registries(ctx::Context; force::Bool = true, kwargs...)
     OFFLINE_MODE[] && return
     !force && UPDATED_REGISTRY_THIS_SESSION[] && return
-    Registry.update(; io = ctx.io, kwargs...)
+    Registry.update(; io = ctx.io, warn_not_updated = false, kwargs...)
     copy!(ctx.registries, Registry.reachable_registries())
     return UPDATED_REGISTRY_THIS_SESSION[] = true
 end
