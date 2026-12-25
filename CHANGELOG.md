@@ -70,6 +70,7 @@ Pkg v1.14 Release Notes
 - `Pkg.test` and `Pkg.build` of an installed (not developed) package no longer fail with "expected package ... to exist
   at path" when it points at sibling packages of its repository by path, as monorepo subpackages do, through
   `[sources]` or a committed test manifest. Those paths are ignored and the dependencies resolve from the registry. ([#4861])
+- `Pkg.Registry.rm` can now remove a registry whose tarball is corrupt. ([#2743])
 
 Pkg v1.13 Release Notes
 =======================
@@ -307,3 +308,4 @@ Pkg v1.7 Release Notes
 [#4922]: https://github.com/JuliaLang/Pkg.jl/pull/4922
 [#4926]: https://github.com/JuliaLang/Pkg.jl/pull/4926
 [#4415]: https://github.com/JuliaLang/Pkg.jl/pull/4415
+[#2743]: https://github.com/JuliaLang/Pkg.jl/issues/2743
