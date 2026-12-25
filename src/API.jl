@@ -769,6 +769,26 @@ const UsageByDepotDict = Dict{String, UsageDict}
     return paths
 end
 
+function recently_used_manifests(manifests::Set{String}, usage_by_depot::UsageByDepotDict, period::Period)
+    cutoff = now() - period
+    # What can be loaded in this session is in use, however long ago Pkg last recorded it
+    loadable = Set{String}()
+    for env in Base.load_path()
+        project_file = Base.env_project_file(env)
+        project_file isa String || continue
+        manifest_file = Base.project_file_manifest_path(project_file)
+        manifest_file === nothing || push!(loadable, safe_realpath(manifest_file))
+    end
+    # Running an installed app is not a Pkg operation
+    apps_dirs = [safe_realpath(joinpath(Pkg.envdir(depot), "apps")) for depot in depots()]
+    return filter(manifests) do manifest
+        path = safe_realpath(manifest)
+        path in loadable ||
+            any(dir -> startswith(path, joinpath(dir, "")), apps_dirs) ||
+            any(usage -> get(usage, manifest, DateTime(0)) >= cutoff, values(usage_by_depot))
+    end
+end
+
 """
     gc(ctx::Context=Context(); verbose=false, force=false, kwargs...)
 
@@ -786,6 +806,10 @@ file only found in a depot that is not on it counts as gone.
 Garbage collection is only applied to the "user depot", e.g. the first entry in the
 depot path. If you want to run `gc` on all depots set `force=true` (this might require
 admin privileges depending on the setup).
+
+If `collect_unused_for` is set to a `Period`, manifests that have not been used for longer
+than that are ignored, unless they are in the load path of this session or belong to an
+installed app.
 
 Use verbose mode (`verbose=true`) for detailed output.
 """
@@ -888,31 +912,13 @@ function gc(ctx::Context = Context(); collect_delay::Union{Period, Nothing} = no
     all_scratch_dirs = Set(filter(Pkg.isdir_nothrow, all_scratch_dirs))
     all_scratch_parents = Set(filter(Pkg.isfile_nothrow, all_scratch_parents))
 
-    # Apply time-based filtering if collect_unused_for is specified
-    # This creates a separate filtered set for marking packages as active,
-    # but preserves the full manifest list for writing back to usage files
-    manifest_tomls_for_gc = all_manifest_tomls
-    if collect_unused_for !== nothing
-        # Create a unified usage dict to check timestamps across all depots
-        unified_manifest_usage = UsageDict()
-        for (depot, usage) in manifest_usage_by_depot
-            for (manifest, time) in usage
-                # Keep the most recent time if a manifest appears in multiple depots
-                unified_manifest_usage[manifest] = max(get(unified_manifest_usage, manifest, DateTime(0)), time)
-            end
-        end
-
-        cutoff_time = now() - collect_unused_for
-        # Filter out manifests that haven't been used since the cutoff time
-        # This only affects which packages are marked as active for this GC run
-        manifest_tomls_for_gc = Set(f for f in all_manifest_tomls if get(unified_manifest_usage, f, DateTime(0)) >= cutoff_time)
-
-        if verbose
-            n_filtered = length(all_manifest_tomls) - length(manifest_tomls_for_gc)
-            if n_filtered > 0
-                printpkgstyle(ctx.io, :Filtered, "$(n_filtered) manifest(s) older than $(collect_unused_for)")
-            end
-        end
+    # Manifests that have not been used for `collect_unused_for` do not keep packages alive.
+    # They stay in the usage log, so that using them again makes them count again.
+    active_manifest_tomls = collect_unused_for === nothing ? all_manifest_tomls :
+        recently_used_manifests(all_manifest_tomls, manifest_usage_by_depot, collect_unused_for)
+    n_obsolete = length(all_manifest_tomls) - length(active_manifest_tomls)
+    if n_obsolete > 0
+        printpkgstyle(ctx.io, :Ignored, "$(n_obsolete) manifest file$(n_obsolete == 1 ? "" : "s") not used for $(collect_unused_for)")
     end
 
     # Immediately write these back as condensed toml files
@@ -1101,10 +1107,9 @@ function gc(ctx::Context = Context(); collect_delay::Union{Period, Nothing} = no
 
 
     # Scan manifests, parse them, read in all UUIDs listed and mark those as active
-    # Use manifest_tomls_for_gc which excludes old manifests if collect_unused_for is set
     # printpkgstyle(ctx.io, :Active, "manifests:")
     packages_to_keep = mark(
-        process_manifest_pkgs, manifest_tomls_for_gc, ctx,
+        process_manifest_pkgs, active_manifest_tomls, ctx,
         verbose = verbose, file_str = "manifest files"
     )
 
@@ -1115,7 +1120,7 @@ function gc(ctx::Context = Context(); collect_delay::Union{Period, Nothing} = no
         x -> process_artifacts_toml(x, String[]),
         all_artifact_tomls, ctx; verbose = verbose, file_str = "artifact files"
     )
-    repos_to_keep = mark(process_manifest_repos, manifest_tomls_for_gc, ctx; do_print = false)
+    repos_to_keep = mark(process_manifest_repos, active_manifest_tomls, ctx; do_print = false)
     # printpkgstyle(ctx.io, :Active, "scratchspaces:")
     spaces_to_keep = mark(
         x -> process_scratchspace(x, String[]),

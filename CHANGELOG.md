@@ -70,6 +70,8 @@ Pkg v1.14 Release Notes
 - `Pkg.test` and `Pkg.build` of an installed (not developed) package no longer fail with "expected package ... to exist
   at path" when it points at sibling packages of its repository by path, as monorepo subpackages do, through
   `[sources]` or a committed test manifest. Those paths are ignored and the dependencies resolve from the registry. ([#4861])
+- `Pkg.gc` now has a `collect_unused_for` keyword argument. With `collect_unused_for = Day(30)`, manifests that Pkg has
+  not used for 30 days no longer keep their packages installed. ([#2685])
 
 Pkg v1.13 Release Notes
 =======================
@@ -307,3 +309,4 @@ Pkg v1.7 Release Notes
 [#4922]: https://github.com/JuliaLang/Pkg.jl/pull/4922
 [#4926]: https://github.com/JuliaLang/Pkg.jl/pull/4926
 [#4415]: https://github.com/JuliaLang/Pkg.jl/pull/4415
+[#2685]: https://github.com/JuliaLang/Pkg.jl/issues/2685

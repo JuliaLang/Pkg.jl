@@ -1094,8 +1094,13 @@ compound_declarations = [
                 :api => """
                     Only the user depot (the first entry in the depot path) is collected unless `force=true`.
 
-                    Set `collect_unused_for` to a `Period` (e.g. `Day(30)`) to treat manifests that have not been used
-                    for longer than that as obsolete, so that they no longer keep packages installed.
+                    If `collect_unused_for` is set to a `Period`, e.g. `Day(30)`, manifests that no Pkg operation has used for
+                    longer than that no longer keep their packages installed. Loading packages does not count as use, so avoid
+                    this while long-running processes use old environments. Environments in the load path of the current
+                    session and those of installed apps are always kept. Run `Pkg.instantiate()` to get the packages of an old environment back.
+
+                    !!! compat "Julia 1.14"
+                        `collect_unused_for` requires at least Julia 1.14.
                     """,
                 """
                 Garbage collection also runs automatically, at most once a week. To disable that, set the environment
