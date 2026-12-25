@@ -1314,6 +1314,9 @@ compound_declarations = [
 
                 A package that is already installed is replaced, and all of its apps are installed again.
                 The previous installation is kept if the new one fails.
+
+                If a package has a `Manifest.toml`, the versions of the dependencies are taken from it.
+                Otherwise the latest compatible versions are installed.
                 """,
                 :repl => """
                     **Examples**
