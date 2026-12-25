@@ -27,6 +27,8 @@ Pkg v1.14 Release Notes
   and manifest without installing anything new. The manifest is the same as without it. Sources of package versions that
   are not already in the manifest are downloaded to a temporary directory to read their project files. Run
   `Pkg.instantiate()` to finish installing.
+- `Pkg.test` starts the test process with `--quiet`, so that Julia does not report the routine
+  precompilation that loading triggers there. ([#4857])
 - Artifact selection hooks can now load dependencies from their package's `[deps]`. Pkg runs hooks against the resolved
   manifest and installs dependency artifacts first, preventing selectors from loading stale, incompatible versions.
   Active-project and workspace preferences are visible to hooks, hook results are cached for the duration of the
@@ -307,3 +309,4 @@ Pkg v1.7 Release Notes
 [#4922]: https://github.com/JuliaLang/Pkg.jl/pull/4922
 [#4926]: https://github.com/JuliaLang/Pkg.jl/pull/4926
 [#4415]: https://github.com/JuliaLang/Pkg.jl/pull/4415
+[#4857]: https://github.com/JuliaLang/Pkg.jl/pull/4857
