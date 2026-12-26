@@ -38,12 +38,13 @@ compound_declarations = [
             :arg_parser => parse_package,
             :option_spec => [
                 PSA[:name => "coverage", :api => :coverage => true],
+                PSA[:name => "quiet", :api => :quiet => true],
             ],
             :completions => :complete_test_packages,
             :description => "run tests for packages",
             :doc => [
                 :repl => """
-                        test [--coverage] [pkg[=uuid]] ...
+                        test [--coverage] [--quiet] [pkg[=uuid]] ...
                     """,
                 :api => """
                         Pkg.test(; kwargs...)
@@ -53,7 +54,7 @@ compound_declarations = [
                 """
                 Run the `test/runtests.jl` file of each of the given packages. If no packages are given, the active
                 project is tested, which then needs to be a package. With `--coverage`, coverage statistics are
-                generated for the tested package.
+                generated for the tested package. With `--quiet`, the status of the test environment is not shown.
                 """,
                 :api => """
                     **Keyword arguments:**
@@ -62,6 +63,7 @@ compound_declarations = [
                       - `allow_reresolve::Bool=true`: allow Pkg to reresolve the package versions in the test environment.
                       - `julia_args::Union{Cmd, Vector{String}}`: options passed to the test process.
                       - `test_args::Union{Cmd, Vector{String}}`: test arguments (`ARGS`) available in the test process.
+                      - `quiet::Bool=false`: do not show the status of the test environment before running the tests.
                     """,
                 """
                 The tests are run in a temporary environment that also includes the test-specific dependencies
@@ -111,6 +113,9 @@ compound_declarations = [
 
                     !!! compat "Julia 1.9"
                         `allow_reresolve` and passing a string to `coverage` require at least Julia 1.9.
+
+                    !!! compat "Julia 1.14"
+                        `quiet` requires at least Julia 1.14.
                     """,
             ],
         ],

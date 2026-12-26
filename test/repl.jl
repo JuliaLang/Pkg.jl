@@ -712,6 +712,8 @@ end
         @test api == Pkg.test
         @test args == [Pkg.PackageSpec(; name = "Example")]
         @test opts == Dict(:coverage => true)
+        _, _, opts = first(Pkg.pkg"test --quiet Example")
+        @test opts == Dict(:quiet => true)
         @test_throws PkgError Pkg.pkg"test --project Example"
     end
 end
