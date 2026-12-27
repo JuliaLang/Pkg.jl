@@ -6,6 +6,8 @@ Pkg v1.14 Release Notes
 - `Pkg.status(outdated = true)` (`pkg> status --outdated`) now resolves what an update would do: `⌃` marks the
   packages `Pkg.update()` upgrades and `⌅` those it leaves alone, with what holds them back. A plain `status`
   no longer guesses: `⌃` there marks every package with a newer version and `⌅` is not shown. ([#4922])
+- In a workspace, `Pkg.status(outdated = true)` names the projects whose `[compat]` entry holds a package back,
+  e.g. `[compat in docs]`. ([#4635])
 - Installing and updating apps is safer and clearer: a failed `app add` or `app update` leaves the installed
   apps as they were, the output shows what changed since the previous installation, an app removed on its own
   with `app rm` stays removed on `app update`, and when `~/.julia/bin` is not in `PATH` Pkg prints the command
@@ -289,6 +291,7 @@ Pkg v1.7 Release Notes
 [#4305]: https://github.com/JuliaLang/Pkg.jl/pull/4305
 [#4170]: https://github.com/JuliaLang/Pkg.jl/pull/4170
 [#4287]: https://github.com/JuliaLang/Pkg.jl/pull/4287
+[#4635]: https://github.com/JuliaLang/Pkg.jl/pull/4635
 [#4678]: https://github.com/JuliaLang/Pkg.jl/pull/4678
 [#4679]: https://github.com/JuliaLang/Pkg.jl/pull/4679
 [#4747]: https://github.com/JuliaLang/Pkg.jl/pull/4747
