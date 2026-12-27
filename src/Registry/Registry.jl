@@ -228,6 +228,34 @@ function check_registry_state(reg)
     return nothing
 end
 
+# Registries are downloaded to a directory next to where they are installed, so that installing them is
+# a rename and an interrupt cannot leave half a registry behind. It is a subdirectory of `registries`
+# since any folder directly in there with a `Registry.toml` is taken to be an installed registry.
+registry_staging_dir(regdir::AbstractString) = joinpath(regdir, ".tmp")
+
+function remove_registry_staging_dir(regdir::AbstractString)
+    staging = registry_staging_dir(regdir)
+    try
+        Base.rm(staging; force = true, recursive = true)
+    catch err
+        err isa InterruptException && rethrow()
+        @debug "Failed to remove temporary registry directory" staging exception = (err, catch_backtrace())
+    end
+    return
+end
+
+# Only allow one julia process at a time to download, install and update registries in `regdir`
+function with_registries_lock(f, regdir::AbstractString)
+    return FileWatching.mkpidlock(joinpath(regdir, ".pid"), stale_age = 10) do
+        remove_registry_staging_dir(regdir) # may be left behind by a killed process
+        try
+            f()
+        finally
+            remove_registry_staging_dir(regdir)
+        end
+    end
+end
+
 function archive_format_to_extension(filepath::AbstractString)::String
     format = detect_archive_format(filepath)
     # Map detected format to file extension
@@ -255,8 +283,7 @@ function download_registries(io::IO, regs::Vector{RegistrySpec}, depots::Union{S
     regdir = joinpath(target_depot, "registries")
     isdir(regdir) || mkpath(regdir)
     create_cachedir_tag(regdir)
-    # only allow one julia process to download and install registries at a time
-    FileWatching.mkpidlock(joinpath(regdir, ".pid"), stale_age = 10) do
+    with_registries_lock(regdir) do
         # once we're pidlocked check if another process has installed any of the registries
         reachable_uuids = map(r -> r.uuid, reachable_registries(; depots))
         filter!(r -> !in(r.uuid, reachable_uuids), regs)
@@ -274,7 +301,7 @@ function download_registries(io::IO, regs::Vector{RegistrySpec}, depots::Union{S
             end
             url = get(registry_urls, reg.uuid, nothing)
             if url !== nothing && registry_read_from_tarball()
-                tmp = tempname()
+                tmp = tempname(mkpath(registry_staging_dir(regdir)))
                 try
                     download_verify(url, nothing, tmp)
                 catch err
@@ -297,7 +324,8 @@ function download_registries(io::IO, regs::Vector{RegistrySpec}, depots::Union{S
                 registry_update_log[string(reg.uuid)] = now()
                 printpkgstyle(io, :Added, "`$(reg.name)` registry to $(Base.contractuser(regdir))")
             else
-                mktempdir() do tmp
+                mktempdir(mkpath(registry_staging_dir(regdir))) do tmp_dir
+                    local tmp = joinpath(tmp_dir, "registry")
                     if reg.path !== nothing && reg.linked == true # symlink to local source
                         registry = Registry.RegistryInstance(reg.path)
                         regpath = joinpath(regdir, registry.name)
@@ -332,7 +360,8 @@ function download_registries(io::IO, regs::Vector{RegistrySpec}, depots::Union{S
                         isfile(joinpath(reg.path, "Registry.toml")) || Pkg.Types.pkgerror("no `Registry.toml` file in source directory.")
                         registry = Registry.RegistryInstance(reg.path)
                         regpath = joinpath(regdir, registry.name)
-                        cp(reg.path, regpath; force = true) # has to be cp given we're copying
+                        cp(reg.path, tmp) # has to be cp given we're copying
+                        mv(tmp, regpath; force = true)
                         printpkgstyle(io, :Copied, "registry `$(Base.contractuser(registry.name))` to `$(Base.contractuser(regpath))`")
                         registry_update_log[string(reg.uuid)] = now()
                         save_registry_update_log(registry_update_log)
@@ -379,7 +408,7 @@ function download_registries(io::IO, regs::Vector{RegistrySpec}, depots::Union{S
                 end
             end
         end
-    end # mkpidlock
+    end # with_registries_lock
     save_registry_update_log(registry_update_log)
     return nothing
 end
@@ -392,7 +421,7 @@ function rm(; name = nothing, uuid = nothing, url = nothing, path = nothing, lin
 end
 function rm(regs::Vector{RegistrySpec}; io::IO = stderr_f())
     for registry in find_installed_registries(io, regs; depots = first(Base.DEPOT_PATH))
-        printpkgstyle(io, :Removing, "registry `$(registry.name)` from $(Base.contractuser(registry.path))")
+        printpkgstyle(io, :Removing, "registry `$(registry_name(registry))` from $(Base.contractuser(registry.path))")
         delete!(REGISTRY_CACHE, registry.path) # drop any mapping of the registry cache
         if isfile(registry.path)
             d = TOML.parsefile(registry.path)
@@ -419,19 +448,21 @@ function find_installed_registries(
         if needle.name === nothing && needle.uuid === nothing
             Pkg.Types.pkgerror("no name or uuid specified for registry.")
         end
+        # Only read the registries to look for the name if it cannot be found without that
+        name_of = any(r -> registry_name(r) == needle.name, haystack) ? registry_name : (r -> r.name)
         found = false
         for candidate in haystack
             if needle.uuid !== nothing
-                if needle.uuid == candidate.uuid
+                if needle.uuid == registry_uuid(candidate)
                     push!(output, candidate)
                     found = true
                 end
             elseif needle.name !== nothing
-                if needle.name == candidate.name
-                    named_regs = filter(r -> r.name == needle.name, haystack)
+                if needle.name == name_of(candidate)
+                    named_regs = filter(r -> name_of(r) == needle.name, haystack)
                     if isempty(named_regs)
                         Pkg.Types.pkgerror("registry with name `$(needle.name)` not found in reachable registries.")
-                    elseif !all(r -> r.uuid == first(named_regs).uuid, named_regs)
+                    elseif !all(r -> registry_uuid(r) == registry_uuid(first(named_regs)), named_regs)
                         Pkg.Types.pkgerror("multiple registries with name `$(needle.name)`, please specify with uuid.")
                     end
                     push!(output, candidate)
@@ -485,8 +516,7 @@ function update(regs::Vector{RegistrySpec}; io::IO = stderr_f(), force::Bool = t
         regdir = joinpath(depot, "registries")
         isdir(regdir) || mkpath(regdir)
         create_cachedir_tag(regdir)
-        # only allow one julia process to update registries in this depot at a time
-        FileWatching.mkpidlock(joinpath(regdir, ".pid"), stale_age = 10) do
+        with_registries_lock(regdir) do
             depot_regs = isempty(regs) ? reachable_registries(; depots = depot) : regs
             errors = Tuple{String, String}[]
             # Only ask the pkg server for registry urls if some registry is actually going to be updated
@@ -509,7 +539,7 @@ function update(regs::Vector{RegistrySpec}; io::IO = stderr_f(), force::Bool = t
                 end
                 @error warn_str
             end
-        end # mkpidlock
+        end # with_registries_lock
     end
     save_registry_update_log(registry_update_log)
     return
@@ -541,7 +571,7 @@ end
                     # TODO: DRY with the code in `download_default_registries`
                     let new_hash = new_hash, url = url
                         if registry_read_from_tarball()
-                            tmp = tempname()
+                            tmp = tempname(mkpath(registry_staging_dir(dirname(reg.path))))
                             try
                                 download_verify(url, nothing, tmp)
                             catch err
@@ -555,7 +585,7 @@ end
                             end
                             # If we have an uncompressed Pkg server registry, remove it and get the compressed version
                             if isdir(reg.path)
-                                Base.rm(reg.path; recursive = true, force = true)
+                                mv(reg.path, tmp * "-old")
                             end
                             registry_path = dirname(reg.path)
                             # Detect what we actually got from the server (defensive against servers that don't support zstd yet)
@@ -579,7 +609,8 @@ end
 
                                 """ maxlog = 1
                             end
-                            mktempdir() do tmp
+                            mktempdir(mkpath(registry_staging_dir(dirname(reg.path)))) do tmp_dir
+                                local tmp = joinpath(tmp_dir, "registry")
                                 try
                                     download_verify_unpack(url, nothing, tmp, ignore_existence = true, io = io)
                                     registry_update_log[string(reg.uuid)] = now()
@@ -589,7 +620,9 @@ end
                                 end
                                 tree_info_file = joinpath(tmp, ".tree_info.toml")
                                 write(tree_info_file, "git-tree-sha1 = " * repr(string(new_hash)))
-                                mv(tmp, reg.path, force = true)
+                                # Move the old version away, since removing it can be interrupted
+                                mv(reg.path, joinpath(tmp_dir, "old"))
+                                mv(tmp, reg.path)
                                 @label done_tarball_unpack
                             end
                         end
