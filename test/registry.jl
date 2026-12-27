@@ -503,6 +503,58 @@ end
     end
 end
 
+@testset "repo of a package in multiple registries (#2525)" begin
+    isolate() do
+        pkg_uuid = "1a3bd1b4-7a5c-4f0e-9d0a-6f6b1c1f2525"
+        registries = [
+            "RegistryA" => ("0e8c2a3e-4f0d-4c0e-8a56-0a1b2c3d4e01", ["0.1.0" => false, "0.4.0" => true]),
+            "RegistryB" => ("0e8c2a3e-4f0d-4c0e-8a56-0a1b2c3d4e02", ["0.3.0" => false]),
+            "RegistryC" => ("0e8c2a3e-4f0d-4c0e-8a56-0a1b2c3d4e03", ["0.2.0" => false]),
+        ]
+        write_toml(path, data) = (mkpath(dirname(path)); open(io -> Pkg.TOML.print(io, data), path, "w"))
+        dir = realpath(mktempdir())
+        repos = Dict{String, String}()
+        for (name, (reg_uuid, versions)) in registries
+            repo = repos[name] = joinpath(dir, name * "Repo")
+            # Only the repo of RegistryB has the package in a subdirectory
+            subdir = name == "RegistryB" ? Dict("subdir" => "sub") : Dict{String, String}()
+            pkgdir = joinpath(repo, get(subdir, "subdir", ""))
+            write_toml(joinpath(pkgdir, "Project.toml"), Dict("name" => "MultiReg", "uuid" => pkg_uuid, "version" => "0.5.0"))
+            mkpath(joinpath(pkgdir, "src"))
+            write(joinpath(pkgdir, "src", "MultiReg.jl"), "module MultiReg end")
+            git_init_and_commit(repo)
+
+            regpath = joinpath(dir, name)
+            write_toml(
+                joinpath(regpath, "Registry.toml"),
+                Dict("name" => name, "uuid" => reg_uuid, "packages" => Dict(pkg_uuid => Dict("name" => "MultiReg", "path" => "MultiReg")))
+            )
+            write_toml(
+                joinpath(regpath, "MultiReg", "Package.toml"),
+                merge(Dict("name" => "MultiReg", "uuid" => pkg_uuid, "repo" => repo), subdir)
+            )
+            write_toml(
+                joinpath(regpath, "MultiReg", "Versions.toml"),
+                Dict(v => Dict("git-tree-sha1" => "8eb7b4d4ca487caade9ba3e85932e28ce6d6e1f8", "yanked" => yanked) for (v, yanked) in versions)
+            )
+            git_init_and_commit(regpath)
+            Pkg.Registry.add(url = regpath)
+        end
+
+        # The latest version that is not yanked is in RegistryB
+        rev = LibGit2.with(repo -> string(LibGit2.head_oid(repo)), LibGit2.GitRepo(repos["RegistryB"]))
+        Pkg.add(name = "MultiReg", rev = rev)
+        entry = manifest_info(EnvCache().manifest, UUID(pkg_uuid))
+        @test entry.repo.source == repos["RegistryB"]
+        @test entry.repo.subdir == "sub"
+        Pkg.rm("MultiReg")
+
+        Pkg.develop("MultiReg")
+        entry = manifest_info(EnvCache().manifest, UUID(pkg_uuid))
+        @test basename(entry.path) == "sub"
+    end
+end
+
 if Pkg.Registry.registry_use_pkg_server()
     function general_registry_uses_cache()
         reg = only(filter(r -> r.name == "General", Pkg.Registry.reachable_registries()))

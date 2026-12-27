@@ -70,6 +70,8 @@ Pkg v1.14 Release Notes
 - `Pkg.test` and `Pkg.build` of an installed (not developed) package no longer fail with "expected package ... to exist
   at path" when it points at sibling packages of its repository by path, as monorepo subpackages do, through
   `[sources]` or a committed test manifest. Those paths are ignored and the dependencies resolve from the registry. ([#4861])
+- `Pkg.develop("Foo")` and `Pkg.add` with a `rev` now use the repository with the latest registered version when
+  several registries list the package with different repositories, instead of the first registry found. ([#2525])
 
 Pkg v1.13 Release Notes
 =======================
@@ -243,6 +245,7 @@ Pkg v1.7 Release Notes
 [#2432]: https://github.com/JuliaLang/Pkg.jl/issues/2432
 [#2448]: https://github.com/JuliaLang/Pkg.jl/issues/2448
 [#2454]: https://github.com/JuliaLang/Pkg.jl/issues/2454
+[#2525]: https://github.com/JuliaLang/Pkg.jl/issues/2525
 [#2552]: https://github.com/JuliaLang/Pkg.jl/issues/2552
 [#2561]: https://github.com/JuliaLang/Pkg.jl/issues/2561
 [#2580]: https://github.com/JuliaLang/Pkg.jl/issues/2580
