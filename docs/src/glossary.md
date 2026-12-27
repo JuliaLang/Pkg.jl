@@ -24,12 +24,6 @@ project file with a `uuid` entry giving its package UUID. This UUID is used to
 identify the package in projects that depend on it.
 
 !!! note
-    For legacy reasons, it is possible to load a package without a project file or
-    UUID from the REPL or the top-level of a script. It is not possible, however,
-    to load a package without a project file or UUID from a project with them. Once
-    you've loaded from a project file, everything needs a project file and UUID.
-
-!!! note
     **Packages vs. Modules:** A *package* is a source tree with a `Project.toml` file
     and other components that Pkg can install and manage. A *module* is a Julia language
     construct (created with the `module` keyword) that provides a namespace for code.

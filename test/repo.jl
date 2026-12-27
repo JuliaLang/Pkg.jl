@@ -41,6 +41,33 @@ for v in (nothing, "true")
                     Pkg.rm("JSON")
                 end
             end
+            # `up` follows a pull request, whose ref is not under `refs/heads`
+            isolate() do
+                mktempdir() do tmp
+                    @testset "update a package tracking a pull request" begin
+                        uuid = UUID("26187899-7657-4a90-a2f6-e79e0214bedc")
+                        pkg_path = git_init_package(tmp, joinpath(@__DIR__, "test_packages", "EmptyPackage"))
+                        function push_to_pr(content)
+                            write(joinpath(pkg_path, "pr.txt"), content)
+                            return LibGit2.with(LibGit2.GitRepo(pkg_path)) do repo
+                                LibGit2.add!(repo, "pr.txt")
+                                commit = LibGit2.commit(repo, content; author = TEST_SIG, committer = TEST_SIG)
+                                close(LibGit2.GitReference(repo, commit, "refs/pull/1/head"; force = true))
+                                string(LibGit2.GitHash(LibGit2.peel(LibGit2.GitTree, LibGit2.GitObject(repo, commit))))
+                            end
+                        end
+                        tree = push_to_pr("first")
+                        Pkg.add(url = pkg_path, rev = "pull/1/head")
+                        @test Pkg.dependencies()[uuid].tree_hash == tree
+                        tree = push_to_pr("second")
+                        Pkg.update()
+                        info = Pkg.dependencies()[uuid]
+                        @test info.tree_hash == tree
+                        @test info.git_revision == "pull/1/head"
+                        @test read(joinpath(info.source, "pr.txt"), String) == "second"
+                    end
+                end
+            end
             # https://github.com/JuliaLang/Pkg.jl/issues/4779
             # A tag `rev` is first fetched with a `refs/heads/<rev>` refspec. When that ref does not
             # exist on the remote, CLI git fails the fetch (LibGit2 treats it as a no-op), which used

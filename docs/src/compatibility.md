@@ -117,7 +117,8 @@ PkgF = "~0.0"   # [0.0.0, 0.1.0)
 PkgG = "~0"     # [0.0.0, 1.0.0)
 ```
 
-For all versions with a major version of 0 the tilde and caret specifiers are equivalent.
+For versions with a major version of 0, the tilde and caret specifiers are equivalent, except for `0.0.z`:
+`~0.0.3` allows `0.0.4` while `^0.0.3` does not.
 
 ### Equality specifier
 

@@ -72,6 +72,7 @@ Pkg v1.14 Release Notes
   `[sources]` or a committed test manifest. Those paths are ignored and the dependencies resolve from the registry. ([#4861])
 - `Pkg.gc` no longer deletes artifacts of environments whose use of the artifacts is missing from the usage logs, e.g.
   after deleting `logs/` in the depot and running `Pkg.instantiate`. ([#3717])
+- `Pkg.Registry.rm` can now remove a registry whose tarball is corrupt. ([#2743])
 
 Pkg v1.13 Release Notes
 =======================
@@ -310,3 +311,4 @@ Pkg v1.7 Release Notes
 [#4926]: https://github.com/JuliaLang/Pkg.jl/pull/4926
 [#4415]: https://github.com/JuliaLang/Pkg.jl/pull/4415
 [#3717]: https://github.com/JuliaLang/Pkg.jl/issues/3717
+[#2743]: https://github.com/JuliaLang/Pkg.jl/issues/2743

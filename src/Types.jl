@@ -943,6 +943,14 @@ end
 const refspecs = ["+refs/heads/*:refs/cache/heads/*"]
 const refspecs_fallback = ["+refs/*:refs/cache/*"]
 
+is_pull_request_rev(rev::AbstractString) = occursin(r"^pull/[0-9]+/head$", rev)
+
+# Refspecs that fetch only the branch or pull request `rev`
+function branch_refspecs(rev::AbstractString)
+    ref = is_pull_request_rev(rev) ? rev : "heads/$rev"
+    return ["+refs/$ref:refs/cache/$ref"]
+end
+
 function looks_like_commit_hash(rev::AbstractString)
     # Commit hashes are 7-40 hex characters
     return occursin(r"^[0-9a-f]{7,40}$"i, rev)
@@ -1233,15 +1241,9 @@ function handle_repo_add!(ctx::Context, pkg::PackageSpec; fetched_branches::Set{
                 # silently fetches nothing). Treat such a failure like "not found" so that the
                 # broader fallback fetch further down gets a chance to locate the rev.
                 try
-                    # For pull requests, fetch the specific PR ref
-                    if startswith(rev_or_hash_str, "pull/") && endswith(rev_or_hash_str, "/head")
-                        pr_number = rev_or_hash_str[6:(end - 5)]  # Extract number from "pull/X/head"
-                        pr_refspecs = ["+refs/pull/$(pr_number)/head:refs/cache/pull/$(pr_number)/head"]
-                        GitTools.fetch(ctx.io, repo, repo_source_typed; refspecs = pr_refspecs, depth = 1)
-                        # For branch names, fetch only the specific branch
-                    elseif !looks_like_commit_hash(rev_or_hash_str)
-                        specific_refspec = ["+refs/heads/$(rev_or_hash):refs/cache/heads/$(rev_or_hash)"]
-                        GitTools.fetch(ctx.io, repo, repo_source_typed; refspecs = specific_refspec, depth = 1)
+                    # For branch names and pull requests, fetch only the specific ref
+                    if !looks_like_commit_hash(rev_or_hash_str)
+                        GitTools.fetch(ctx.io, repo, repo_source_typed; refspecs = branch_refspecs(rev_or_hash_str), depth = 1)
                     else
                         # For commit hashes, fetch all branches including the older commits
                         GitTools.fetch(ctx.io, repo, repo_source_typed; refspecs = refspecs, depth = LibGit2.Consts.FETCH_DEPTH_UNSHALLOW)
@@ -1278,9 +1280,8 @@ function handle_repo_add!(ctx::Context, pkg::PackageSpec; fetched_branches::Set{
             # A fresh clone or an earlier fetch with this context already has the latest state of the branch.
             branch_key = (repo_cache_path, string(rev_or_hash))
             if isbranch && !fetched && !freshly_cloned && !ispinned && !(branch_key in fetched_branches)
-                # Fetch only the specific branch being tracked
-                specific_refspec = ["+refs/heads/$(rev_or_hash):refs/cache/heads/$(rev_or_hash)"]
-                GitTools.fetch(ctx.io, repo, repo_source_typed; refspecs = specific_refspec, depth = 1)
+                # Fetch only the specific branch or pull request being tracked
+                GitTools.fetch(ctx.io, repo, repo_source_typed; refspecs = branch_refspecs(string(rev_or_hash)), depth = 1)
                 gitobject, isbranch = get_object_or_branch(repo, rev_or_hash)
             end
             if isbranch && (fetched || freshly_cloned || !ispinned)
@@ -1368,7 +1369,7 @@ get_object_or_branch(repo, rev::SHA1) =
 # Returns nothing if rev could not be found in repo
 function get_object_or_branch(repo, rev)
     # Handle pull request references
-    if startswith(rev, "pull/") && endswith(rev, "/head")
+    if is_pull_request_rev(rev)
         try
             gitobject = LibGit2.GitObject(repo, "cache/" * rev)
             return gitobject, true

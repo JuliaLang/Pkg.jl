@@ -802,8 +802,9 @@ registry_info(registry::RegistryInstance, pkg::PkgEntry) = init_package_info!(re
                     reg_toml = getfield(r, :path)
                     Pkg.Types.pkgerror(
                         "failed to read the registry tarball `$(compressed_tar)`, it may be corrupt: ",
-                        sprint(showerror, err), ". Remove `$(compressed_tar)` and `$(reg_toml)` ",
-                        "and add the registry again with `Pkg.Registry.add`."
+                        sprint(showerror, err), ". Remove the registry with ",
+                        "`Pkg.Registry.rm(\"$(registry_name(r))\")`, or by deleting `$(compressed_tar)` ",
+                        "and `$(reg_toml)`, and add it again with `Pkg.Registry.add`."
                     )
                 end
             end
@@ -854,6 +855,14 @@ end
     end
     return getfield(r, f)
 end
+
+# For a compressed registry, the UUID and name are taken from its TOML file. This works also when
+# the tarball cannot be read, so that e.g. `Registry.rm` can remove such a registry.
+function registry_uuid(r::RegistryInstance)
+    r.compressed_file === nothing && return r.uuid
+    return UUID(parsefile(nothing, dirname(r.path), basename(r.path))["uuid"]::String)
+end
+registry_name(r::RegistryInstance) = r.compressed_file === nothing ? r.name : String(splitext(basename(r.path))[1])
 
 function get_cached_registry(path, tree_info::Base.SHA1, compressed::Bool)
     if !ispath(path)
@@ -986,7 +995,7 @@ function reachable_registries(; depots::Union{String, Vector{String}} = Base.DEP
             end
         end
     end
-    all_copies || unique!(r -> r.uuid, registries)
+    all_copies || unique!(registry_uuid, registries)
     return registries
 end
 

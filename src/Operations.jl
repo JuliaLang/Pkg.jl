@@ -220,6 +220,32 @@ function check_workspace_sources(env::EnvCache)
     return
 end
 
+# The `[sources]` entry for a dependency: the one of the active project or else the first one
+# of the other workspace projects, the same order as in `check_workspace_sources`. None for a
+# package that is itself a workspace project, since the workspace already locates it.
+function workspace_source(env::EnvCache, name::String, uuid::UUID)
+    projects = Iterators.flatten(((env.project_file => env.project,), env.workspace))
+    any(((_, project),) -> project.uuid == uuid, projects) && return nothing, GitRepo()
+    for (project_file, project) in projects
+        haskey(project.sources, name) && get(project.deps, name, nothing) == uuid || continue
+        return get_path_repo(project, project_file, env.manifest_file, name)
+    end
+    return nothing, GitRepo()
+end
+
+# A path in the `[sources]` of any workspace project takes precedence over the manifest, which
+# may be stale. Changed repo sources have to be fetched, which `up_resolve!` does.
+function apply_workspace_path_sources!(env::EnvCache, pkgs)
+    for pkg in pkgs
+        path, _ = workspace_source(env, pkg.name, pkg.uuid)
+        path === nothing && continue
+        pkg.path = path
+        pkg.repo = GitRepo()
+        pkg.tree_hash = nothing
+    end
+    return
+end
+
 function load_direct_deps(
         env::EnvCache, pkgs::Vector{PackageSpec} = PackageSpec[];
         preserve::PreserveLevel = PRESERVE_DIRECT
@@ -242,6 +268,8 @@ function load_direct_deps(
             merge_pkg_source!(deduped[idx], pkg) # conflicts are warned about in `check_workspace_sources`
         end
     end
+
+    apply_workspace_path_sources!(env, deduped)
 
     return vcat(pkgs, deduped)
 end
@@ -1674,13 +1702,14 @@ function get_archive_url_for_version(url::String, ref)
     return nothing
 end
 
-# Returns if archive successfully installed
+# Returns if archive successfully installed. Failed downloads are added to `errors`.
 function install_archive(
         urls::Vector{Pair{String, Bool}},
         hash::SHA1,
         version_path::String;
         name::Union{String, Nothing} = nothing,
-        io::IO = stderr_f()
+        io::IO = stderr_f(),
+        errors::Vector{Pair{String, Any}} = Pair{String, Any}[]
     )::Bool
     # Because we use `mv_temp_dir_retries` which uses `rename` not `mv` it can fail if the temp
     # files are on a different fs. So use a temp dir in the same depot dir as some systems might
@@ -1698,6 +1727,7 @@ function install_archive(
             PlatformEngines.download(url, path; verbose = false, io = io)
         catch e
             e isa InterruptException && rethrow()
+            push!(errors, url => e)
             url_success = false
         end
         url_success || continue
@@ -1740,6 +1770,12 @@ function install_archive(
     # Clean up and exit
     foreach(x -> Base.rm(x; force = true, recursive = true), tmp_objects)
     return url_success
+end
+
+function archive_errors_string(errors::Vector{Pair{String, Any}})
+    isempty(errors) && return ""
+    return "\nArchive downloads attempted:" *
+        join("\n- $(url)\n    Error: $(sprint(showerror, err))" for (url, err) in errors)
 end
 
 const refspecs = ["+refs/*:refs/cache/*"]
@@ -2436,6 +2472,8 @@ function download_source(
     ########################################
 
     missed_packages = eltype(pkgs_to_install)[]
+    # Falling back to git is quiet, so these are reported if that fails as well
+    archive_errors = Dict{UUID, Vector{Pair{String, Any}}}()
     widths = [textwidth(pkg.name) for (pkg, _) in pkgs_to_install]
     max_name = maximum(widths; init = 0)
 
@@ -2479,12 +2517,13 @@ function download_source(
                             url !== nothing && push!(archive_urls, url => false)
                         end
                         try
-                            success = install_archive(archive_urls, pkg.tree_hash, path; name = pkg.name, io = ctx.io)
+                            errors = archive_errors[pkg.uuid] = Pair{String, Any}[]
+                            success = install_archive(archive_urls, pkg.tree_hash, path; name = pkg.name, io = ctx.io, errors)
                             if success && readonly
                                 set_readonly(path) # In add mode, files should be read-only
                             end
                             if ctx.use_only_tarballs_for_downloads && !success
-                                pkgerror("failed to get tarball from $(urls)")
+                                pkgerror("failed to get tarball from $(urls)", archive_errors_string(errors))
                             end
                             put!(results, (pkg, success, (urls, path)))
                         catch err
@@ -2545,7 +2584,13 @@ function download_source(
     for (pkg, urls, path) in missed_packages
         FileWatching.mkpidlock(path * ".pid", stale_age = pidfile_stale_age) do
             ispath(path) && return
-            install_git(ctx.io, pkg.uuid, pkg.name, pkg.tree_hash, urls, path)
+            try
+                install_git(ctx.io, pkg.uuid, pkg.name, pkg.tree_hash, urls, path)
+            catch err
+                errors = get(archive_errors, pkg.uuid, Pair{String, Any}[])
+                (err isa InterruptException || isempty(errors)) && rethrow()
+                pkgerror("Error when installing package $(pkg.name):\n", sprint(showerror, err), archive_errors_string(errors))
+            end
             readonly && set_readonly(path)
             vstr = if pkg.version !== nothing
                 "v$(pkg.version)"
@@ -3027,7 +3072,7 @@ function update_package_add(ctx::Context, pkg::PackageSpec, entry::PackageEntry,
         return pkg # stdlibs are not versioned like other packages
     elseif is_dep && (
             (isa(pkg.version, VersionNumber) && entry.version == pkg.version) ||
-                (!isa(pkg.version, VersionNumber) && entry.version ∈ pkg.version)
+                (!isa(pkg.version, VersionNumber) && entry.version ∈ pkg.version && satisfies_compat(ctx.env, pkg.name, entry))
         )
         # leave the package as is at the installed version
         return PackageSpec(;
@@ -3166,7 +3211,9 @@ function targeted_resolve(
         diagnose_unsat::Bool = true
     )
     if preserve == PRESERVE_ALL || preserve == PRESERVE_ALL_INSTALLED
+        explicit_uuids = Set(pkg.uuid for pkg in pkgs)
         pkgs = load_all_deps(env, pkgs; preserve)
+        apply_workspace_path_sources!(env, Iterators.filter(pkg -> !(pkg.uuid in explicit_uuids), pkgs))
     else
         pkgs = load_direct_deps(env, pkgs; preserve)
     end
@@ -3221,7 +3268,7 @@ function is_default_env(project_file::String)
     return any(depot -> env_dir == abspath(depot, "environments", name), DEPOT_PATH)
 end
 
-function can_skip_resolve_for_add(pkg::PackageSpec, entry::Union{PackageEntry, Nothing})
+function can_skip_resolve_for_add(env::EnvCache, pkg::PackageSpec, entry::Union{PackageEntry, Nothing})
     # Can't skip if package not in manifest
     entry === nothing && return false
 
@@ -3242,7 +3289,13 @@ function can_skip_resolve_for_add(pkg::PackageSpec, entry::Union{PackageEntry, N
         entry.version ∈ pkg.version
     end
 
-    return version_compatible
+    return version_compatible && satisfies_compat(env, pkg.name, entry)
+end
+
+# Whether the version in the manifest is one that the `[compat]` of the project (and its workspace) allows
+function satisfies_compat(env::EnvCache, name::String, entry::PackageEntry)
+    entry.version === nothing && return true # some stdlibs dont have a version
+    return entry.version in get_compat_workspace(env, name)
 end
 
 function add_compat_entries!(ctx::Context, pkgs::Vector{PackageSpec})
@@ -3323,7 +3376,7 @@ function add(
 
     # Check if we can skip resolution for all packages
     can_skip_all = target == :deps && all(pkg_entries) do (pkg, entry, _)
-        can_skip_resolve_for_add(pkg, entry)
+        can_skip_resolve_for_add(ctx.env, pkg, entry)
     end
 
     if can_skip_all
@@ -3453,9 +3506,9 @@ end
 function up_load_versions!(ctx::Context, pkg::PackageSpec, entry::PackageEntry, source_path, source_repo, level::UpgradeLevel; fetch_sources::Bool = true, fetched_branches::Set{Tuple{String, String}})
     # With [sources], `pkg` can have a path or repo here
     entry.version !== nothing || return false # no version to set
-    # `[sources]` are keyed by name, so the entry only applies to `pkg` if the project lists
+    # `[sources]` are keyed by name, so the entry only applies to `pkg` if a project lists
     # `pkg` under that name (a stale manifest may hold a different package with the same name)
-    source_applies = get(ctx.env.project.deps, pkg.name, nothing) == pkg.uuid
+    source_applies = workspace_source(ctx.env, pkg.name, pkg.uuid) == (source_path, source_repo)
     if fetch_sources && source_applies && source_path === nothing && pkg.path === nothing && source_repo.source !== nothing && !source_repo_matches_entry(source_repo, entry)
         # The `[sources]` entry was edited directly (e.g. a new `rev`) so the tree hash recorded
         # in the manifest is stale and the repo has to be re-resolved regardless of `level`, see #4157.
@@ -3591,6 +3644,13 @@ function up_resolve!(
     # set version constraints according to `level`
     for pkg in pkgs
         source_path, source_repo = get_path_repo(ctx.env.project, ctx.env.project_file, ctx.env.manifest_file, pkg.name)
+        # Another project of the workspace may declare the source. The active one comes first,
+        # also when `up Foo` has dropped its entry (it is written again from the manifest).
+        active_declares = any(p -> haskey(p.sources, pkg.name), (ctx.env.project, ctx.env.original_project))
+        if !active_declares && pkg.path === nothing && pkg.repo == GitRepo()
+            source_path, source_repo = workspace_source(ctx.env, pkg.name, pkg.uuid)
+            pkg.path = source_path
+        end
         entry = manifest_info(ctx.env.manifest, pkg.uuid)
         new = up_load_versions!(ctx, pkg, entry, source_path, source_repo, level; fetch_sources, fetched_branches)
         new && push!(new_git, pkg.uuid) #TODO put download + push! in utility function
@@ -5083,7 +5143,13 @@ function path_deps_current(env::EnvCache)
         entry.path === nothing && continue
         project_file = projectfile_path(source_path(env.manifest_file, entry); strict = true)
         project_file === nothing && continue
-        project = read_project(project_file)
+        project = try
+            read_project(project_file)
+        catch err
+            # An invalid project file is reported by the operations that need to resolve
+            err isa PkgError || rethrow()
+            continue
+        end
         project.deps == entry.deps && project.weakdeps == entry.weakdeps || return false
         for (name, dep_uuid) in project.deps
             compat = get_compat_override_workspace(env, name)

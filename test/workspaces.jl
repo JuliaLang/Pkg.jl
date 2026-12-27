@@ -646,6 +646,66 @@ end
     end
 end
 
+@testset "changed [sources] of a workspace member that is not active" begin
+    isolate() do
+        mktempdir() do dir
+            foo_uuid = UUID("7876af07-990d-54b4-ab0e-23690620f79a")
+            for v in ("v1", "v2")
+                mkpath(joinpath(dir, v, "Foo", "src"))
+                write(joinpath(dir, v, "Foo", "Project.toml"), "name = \"Foo\"\nuuid = \"$foo_uuid\"\nversion = \"0.1.0\"\n")
+                write(joinpath(dir, v, "Foo", "src", "Foo.jl"), "module Foo end # $v\n")
+                git_init_and_commit(joinpath(dir, v, "Foo"))
+            end
+            url1, url2 = (make_file_url(joinpath(dir, v, "Foo")) for v in ("v1", "v2"))
+            write(joinpath(dir, "Project.toml"), "[workspace]\nprojects = [\"A\", \"B\"]\n")
+            mkpath(joinpath(dir, "A"))
+            mkpath(joinpath(dir, "B"))
+            write(joinpath(dir, "B", "Project.toml"), "[deps]\nFoo = \"$foo_uuid\"\n")
+            set_source(source) = write(joinpath(dir, "A", "Project.toml"), "[deps]\nFoo = \"$foo_uuid\"\n\n[sources]\nFoo = {$source}\n")
+            foo_entry() = Pkg.Types.read_manifest(joinpath(dir, "Manifest.toml"))[foo_uuid]
+
+            # A declares the source of Foo, B is active
+            set_source("path = \"../v1/Foo\"")
+            Pkg.activate(joinpath(dir, "B"))
+            Pkg.resolve()
+            @test foo_entry().path == joinpath("v1", "Foo")
+            set_source("path = \"../v2/Foo\"")
+            Pkg.resolve()
+            @test foo_entry().path == joinpath("v2", "Foo")
+            set_source("path = \"../v1/Foo\"")
+            Pkg.add("Dates")
+            @test foo_entry().path == joinpath("v1", "Foo")
+            set_source("url = \"$url1\"")
+            Pkg.resolve()
+            @test foo_entry().path === nothing
+            @test foo_entry().repo.source == url1
+            tree_hash = foo_entry().tree_hash
+            @test tree_hash !== nothing
+            set_source("url = \"$url2\"")
+            Pkg.resolve()
+            @test foo_entry().repo.source == url2
+            @test foo_entry().tree_hash != tree_hash
+
+            # with only a `rev` in the source the resolved repo is kept
+            repo = foo_entry().repo
+            tree_hash = foo_entry().tree_hash
+            set_source("rev = \"$(repo.rev)\"")
+            Pkg.resolve()
+            @test foo_entry().repo == repo
+            @test foo_entry().tree_hash == tree_hash
+
+            # a source given explicitly is not overridden by the one of A
+            set_source("path = \"../v1/Foo\"")
+            Pkg.resolve()
+            Pkg.develop(path = joinpath(dir, "v2", "Foo"))
+            @test samefile(joinpath(dir, foo_entry().path), joinpath(dir, "v2", "Foo"))
+            # nor is the one that B now declares itself
+            Pkg.update("Foo")
+            @test samefile(joinpath(dir, foo_entry().path), joinpath(dir, "v2", "Foo"))
+        end
+    end
+end
+
 @testset "manifest diff of a workspace member uses the shared manifest (#3891)" begin
     isolate(loaded_depot = true) do
         mktempdir() do ws
