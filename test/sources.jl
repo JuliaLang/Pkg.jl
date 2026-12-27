@@ -489,6 +489,52 @@ temp_pkg_dir() do project_path
         end
     end
 
+    @testset "resolve picks up changed [sources] of a developed dependency (#4351)" begin
+        isolate() do
+            mktempdir() do tmp
+                dep_uuid = UUID("00000000-0000-0000-0000-000000004351")
+                for (dir, version) in (("Dep1", "0.1.0"), ("Dep2", "0.2.0"))
+                    mkpath(joinpath(tmp, dir, "src"))
+                    write(joinpath(tmp, dir, "Project.toml"), "name = \"Dep\"\nuuid = \"$dep_uuid\"\nversion = \"$version\"\n")
+                    write(joinpath(tmp, dir, "src", "Dep.jl"), "module Dep end")
+                end
+                mkpath(joinpath(tmp, "B", "src"))
+                write(joinpath(tmp, "B", "src", "B.jl"), "module B end")
+                b_project(dep_dir) = """
+                name = "B"
+                uuid = "00000000-0000-0000-0000-00000000435b"
+                version = "0.1.0"
+
+                [deps]
+                Dep = "$dep_uuid"
+
+                [sources]
+                Dep = {path = "../$dep_dir"}
+                """
+                write(joinpath(tmp, "B", "Project.toml"), b_project("Dep1"))
+                mkpath(joinpath(tmp, "A"))
+                write(
+                    joinpath(tmp, "A", "Project.toml"), """
+                    [deps]
+                    B = "00000000-0000-0000-0000-00000000435b"
+
+                    [sources]
+                    B = {path = "../B"}
+                    """
+                )
+                Pkg.activate(joinpath(tmp, "A"))
+                Pkg.resolve()
+                @test Pkg.dependencies()[dep_uuid].version == v"0.1.0"
+
+                # The source of the indirect dependency changes in B's project file only
+                write(joinpath(tmp, "B", "Project.toml"), b_project("Dep2"))
+                Pkg.resolve()
+                @test Pkg.dependencies()[dep_uuid].version == v"0.2.0"
+                @test Pkg.dependencies()[dep_uuid].source == joinpath(tmp, "Dep2")
+            end
+        end
+    end
+
     # A monorepo subpackage installed from its repo only has its own directory on disk, so
     # a path to a sibling, in `[sources]` or a committed test manifest, must not stop its
     # tests from resolving.
