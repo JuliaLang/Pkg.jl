@@ -2,7 +2,7 @@ module PlatformEngineTests
 import ..Pkg # ensure we are using the correct Pkg
 
 using Test, Pkg.PlatformEngines, Pkg.BinaryPlatforms, SHA, Sockets
-using ..Utils: list_tarball_files, http_server, stalling_http_server
+using ..Utils: list_tarball_files, make_file_url, http_server, stalling_http_server
 
 function auth_refresh_server(response::String)
     server = listen(Sockets.localhost, 0)
@@ -109,6 +109,46 @@ end
     end
 end
 
+@testset "install_archive with symlinks unpacked as regular files (#4950)" begin
+    # Written without creating a symlink on disk, so that this also runs on Windows
+    # without symlink privileges
+    function write_tarball(path, content)
+        open(path, "w") do io
+            header = PlatformEngines.Tar.Header("AGENTS.md", :file, 0o644, sizeof(content), "")
+            PlatformEngines.Tar.write_tarball(io, header, IOBuffer(content))
+            header = PlatformEngines.Tar.Header("CLAUDE.md", :symlink, 0o755, 0, "AGENTS.md")
+            PlatformEngines.Tar.write_tarball(io, header)
+            write(io, zeros(UInt8, 1024))
+        end
+        return path
+    end
+    mktempdir() do dir
+        tarball = write_tarball(joinpath(dir, "testpkg.tar"), "# Agent instructions\n")
+        tampered = write_tarball(joinpath(dir, "tampered.tar"), "# Tampered instructions\n")
+        hash = Base.SHA1(open(PlatformEngines.Tar.tree_hash, tarball))
+        install(tarball, path) = Pkg.Operations.install_archive([make_file_url(tarball) => true], hash, path; name = "TestPkg")
+
+        path = joinpath(dir, "depot", "packages", "TestPkg", "default")
+        @test_logs @test install(tarball, path)
+        @test read(joinpath(path, "CLAUDE.md"), String) == "# Agent instructions\n"
+        @test islink(joinpath(path, "CLAUDE.md")) == mktempdir(PlatformEngines.Tar.can_symlink, dir)
+
+        # Copy symlinks everywhere, as when they cannot be created on Windows
+        withenv("BINARYPROVIDER_COPYDEREF" => "true") do
+            path = joinpath(dir, "depot", "packages", "TestPkg", "copied")
+            @test_logs @test install(tarball, path)
+            @test !islink(joinpath(path, "CLAUDE.md"))
+            @test read(joinpath(path, "CLAUDE.md"), String) == "# Agent instructions\n"
+
+            # The content of the tarball is still verified
+            path = joinpath(dir, "depot", "packages", "TestPkg", "tampered")
+            @test_logs (:warn, r"content does not match expected hash") (:warn, r"skipping this source") begin
+                @test !install(tampered, path)
+            end
+            @test !isdir(path)
+        end
+    end
+end
 
 @testset "Verification" begin
     mktempdir() do prefix
