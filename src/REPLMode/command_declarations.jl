@@ -1079,7 +1079,7 @@ compound_declarations = [
                         gc [-v|--verbose]
                     """,
                 :api => """
-                        Pkg.gc(; verbose::Bool=false, force::Bool=false, io::IO=stderr)
+                        Pkg.gc(; verbose::Bool=false, force::Bool=false, collect_unused_for::Union{Period, Nothing}=nothing, io::IO=stderr)
                     """,
                 """
                 Free disk space by deleting the packages, artifacts, repos and scratch spaces that are not used by
@@ -1093,6 +1093,14 @@ compound_declarations = [
                     """,
                 :api => """
                     Only the user depot (the first entry in the depot path) is collected unless `force=true`.
+
+                    If `collect_unused_for` is set to a `Period`, e.g. `Day(30)`, manifests that no Pkg operation has used for
+                    longer than that no longer keep their packages installed. Loading packages does not count as use, so avoid
+                    this while long-running processes use old environments. Environments in the load path of the current
+                    session and those of installed apps are always kept. Run `Pkg.instantiate()` to get the packages of an old environment back.
+
+                    !!! compat "Julia 1.14"
+                        `collect_unused_for` requires at least Julia 1.14.
                     """,
                 """
                 Garbage collection also runs automatically, at most once a week. To disable that, set the environment

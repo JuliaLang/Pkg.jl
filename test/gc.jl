@@ -2,7 +2,7 @@ module GCTests
 
 using Test, UUIDs
 import ..Pkg
-using TOML
+using Dates, TOML
 using ..Utils
 
 @testset "gc: unused packages and clones are reaped" begin
@@ -97,6 +97,43 @@ end
             touch(joinpath(Pkg.depots1(), "packages", "Example", ".DS_Store"))
             Pkg.gc()
         end
+    end
+end
+
+@testset "Pkg.gc: manifests not used for a while (#2685)" begin
+    temp_pkg_dir() do project_path
+        other = mktempdir()
+        Pkg.activate(other)
+        Pkg.add("Example")
+        source = Pkg.dependencies()[TEST_PKG.uuid].source
+        manifest = Pkg.safe_realpath(joinpath(other, "Manifest.toml"))
+        usage_file = joinpath(Pkg.logdir(), "manifest_usage.toml")
+        last_used(date, manifest = manifest) = open(io -> TOML.print(io, Dict(manifest => [Dict("time" => date)])), usage_file, "w")
+
+        # an environment that can be loaded in this session is kept
+        last_used(now() - Day(60))
+        Pkg.gc(collect_unused_for = Day(30))
+        @test isdir(source)
+
+        Pkg.activate(project_path)
+        last_used(now() - Day(60))
+        Pkg.gc()
+        @test isdir(source)
+        Pkg.gc(collect_unused_for = Day(90))
+        @test isdir(source)
+
+        # so is the environment of an installed app
+        app_env = mkpath(joinpath(Pkg.envdir(), "apps", "App"))
+        cp(manifest, joinpath(app_env, "Manifest.toml"))
+        last_used(now() - Day(60), Pkg.safe_realpath(joinpath(app_env, "Manifest.toml")))
+        Pkg.gc(collect_unused_for = Day(30))
+        @test isdir(source)
+
+        last_used(now() - Day(60))
+        Pkg.gc(collect_unused_for = Day(30))
+        @test !isdir(source)
+        # but the manifest is not forgotten
+        @test haskey(TOML.parsefile(usage_file), manifest)
     end
 end
 
