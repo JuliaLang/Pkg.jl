@@ -198,19 +198,22 @@ compound_declarations = [
                 PSA[:name => "project", :short_name => "p", :api => :mode => PKGMODE_PROJECT],
                 PSA[:name => "manifest", :short_name => "m", :api => :mode => PKGMODE_MANIFEST],
                 PSA[:name => "all", :api => :all_pkgs => true],
+                PSA[:name => "weak", :short_name => "w", :api => :target => :weakdeps],
+                PSA[:name => "extra", :short_name => "e", :api => :target => :extras],
             ],
             :completions => :complete_installed_packages,
             :description => "remove packages from project or manifest",
             :doc => [
                 :repl => """
-                        [rm|remove] [-p|--project] pkg[=uuid] ...
+                        [rm|remove] [-p|--project] [-w|--weak] [-e|--extra] pkg[=uuid] ...
                         [rm|remove] -m|--manifest pkg[=uuid] ...
-                        [rm|remove] [-p|--project|-m|--manifest] --all
+                        [rm|remove] [-p|--project] [-w|--weak] [-e|--extra] --all
+                        [rm|remove] -m|--manifest --all
                     """,
                 :api => """
-                        Pkg.rm(pkg::Union{String, Vector{String}}; mode::PackageMode = PKGMODE_PROJECT)
-                        Pkg.rm(pkg::Union{PackageSpec, Vector{PackageSpec}}; mode::PackageMode = PKGMODE_PROJECT)
-                        Pkg.rm(; all_pkgs::Bool, mode::PackageMode = PKGMODE_PROJECT)
+                        Pkg.rm(pkg::Union{String, Vector{String}}; mode::PackageMode = PKGMODE_PROJECT, target::Symbol = :deps)
+                        Pkg.rm(pkg::Union{PackageSpec, Vector{PackageSpec}}; mode::PackageMode = PKGMODE_PROJECT, target::Symbol = :deps)
+                        Pkg.rm(; all_pkgs::Bool, mode::PackageMode = PKGMODE_PROJECT, target::Symbol = :deps)
                     """,
                 """
                 Remove packages from the project (`-p`/`--project`, the default). A removed package stays in the
@@ -219,6 +222,9 @@ compound_declarations = [
 
                 With `-m`/`--manifest`, the packages are removed from the manifest together with all the packages
                 that depend on them, directly or indirectly, including those in the project.
+
+                With `-w`/`--weak` the packages are removed from the weak dependencies (the `[weakdeps]` section)
+                and with `-e`/`--extra` from the extras (the `[extras]` section).
 
                 With `--all`, all packages are removed.
                 """,
