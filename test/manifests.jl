@@ -295,6 +295,31 @@ end
                 end
             end
         end
+        @testset "a developed package with an invalid project file does not block other operations (#4988)" begin
+            isolate(loaded_depot = true) do
+                mktempdir() do dir
+                    for name in ("Inner", "Outer")
+                        Pkg.generate(joinpath(dir, name); io = devnull)
+                    end
+                    Pkg.activate(joinpath(dir, "Outer"))
+                    Pkg.develop(path = joinpath(dir, "Inner"))
+                    Pkg.activate(joinpath(dir, "Project"))
+                    Pkg.develop([Pkg.PackageSpec(path = joinpath(dir, "Outer")), Pkg.PackageSpec(path = joinpath(dir, "Inner"))])
+
+                    # A compat entry for something that is not a dependency
+                    open(joinpath(dir, "Inner", "Project.toml"), "a") do io
+                        println(io, "\n[compat]\nLazyArtifacts = \"1\"")
+                    end
+                    @test Pkg.is_manifest_current(Pkg.Types.Context()) === true
+                    Pkg.status(io = IOBuffer())
+                    # `Inner` stays in the manifest as a dependency of `Outer`
+                    Pkg.rm("Inner")
+                    @test !haskey(Pkg.project().dependencies, "Inner")
+                    @test any(info -> info.name == "Inner", values(Pkg.dependencies()))
+                    Pkg.instantiate()
+                end
+            end
+        end
         @testset "project_hash for identifying out of sync manifest" begin
             isolate(loaded_depot = true) do
                 iob = IOBuffer()
