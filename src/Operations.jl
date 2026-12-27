@@ -12,7 +12,7 @@ using ..Types, ..Resolve, ..PlatformEngines, ..GitTools, ..MiniProgressBars
 import ..SATResolve
 import ..depots, ..depots1, ..devdir, ..set_readonly, ..Types.PackageEntry
 import ..Artifacts: ensure_artifact_installed, artifact_names, extract_all_hashes,
-    artifact_exists, select_downloadable_artifacts, mv_temp_dir_retries
+    artifact_exists, select_downloadable_artifacts, query_override, mv_temp_dir_retries
 using Base.BinaryPlatforms
 import ...Pkg
 import ...Pkg: pkg_server, Registry, pathrepr, can_fancyprint, printpkgstyle, stderr_f, OFFLINE_MODE
@@ -398,7 +398,7 @@ function is_instantiated(env::EnvCache, workspace::Bool = false; platform = Host
     pkg_info = artifact_package_info(env, [pkg.uuid => pkg for pkg in pkgs])
     for info in pkg_info
         info.has_selector && continue
-        check_artifacts_downloaded(info.root; platform) || return false
+        check_artifacts_downloaded(info.root; pkg_uuid = info.uuid, platform) || return false
     end
     # Run selectors in dependency order and stop at the first missing artifact, so a
     # selector never runs while a dependency it may load cannot initialize.
@@ -408,7 +408,7 @@ function is_instantiated(env::EnvCache, workspace::Bool = false; platform = Host
     for level in levels
         for info in level
             check_artifacts_downloaded(
-                info.root; platform, selector_project = env.project_file, env_key
+                info.root; pkg_uuid = info.uuid, platform, selector_project = env.project_file, env_key
             ) || return false
         end
     end
@@ -1891,8 +1891,11 @@ function write_selector_deps_project(pkg_root::String, dir::String, project::Uni
     return deps_project_file
 end
 
+# With `pkg_uuid`, artifacts that `Overrides.toml` redirects for that package are left out
+# since they are never loaded from where Pkg would install them.
 function collect_artifacts(
         pkg_root::String;
+        pkg_uuid::Union{Nothing, UUID} = nothing,
         platform::AbstractPlatform = HostPlatform(), include_lazy::Bool = false,
         selector_project::Union{Nothing, String} = nothing,
         env_key::Union{Nothing, UInt} = nothing
@@ -1909,12 +1912,15 @@ function collect_artifacts(
                 artifacts = run_artifact_selector(
                     selector_path, artifacts_toml, platform; selector_project, env_key
                 )
-                push!(artifacts_tomls, (artifacts_toml, artifacts))
             else
                 # Otherwise, use the standard selector from `Artifacts`
                 artifacts = select_downloadable_artifacts(artifacts_toml; platform, include_lazy)
-                push!(artifacts_tomls, (artifacts_toml, artifacts))
             end
+            if pkg_uuid !== nothing
+                # `filter` copies, the selector result may be cached
+                artifacts = filter(((name, _),) -> query_override(pkg_uuid, name) === nothing, artifacts)
+            end
+            push!(artifacts_tomls, (artifacts_toml, artifacts))
             break
         end
     end
@@ -2232,7 +2238,7 @@ function collect_package_artifacts(
         selector_project::Union{Nothing, String} = nothing,
         env_key::Union{Nothing, UInt} = nothing
     )
-    artifacts = collect_artifacts(info.root; platform, include_lazy, selector_project, env_key)
+    artifacts = collect_artifacts(info.root; pkg_uuid = info.uuid, platform, include_lazy, selector_project, env_key)
     union!(used_artifact_tomls, map(first, artifacts))
     # Fixed eltype so that the specializations downstream do not depend on whether the project has a uuid
     return CollectedArtifact[(artifacts_toml, artifacts, info.uuid) for (artifacts_toml, artifacts) in artifacts]
@@ -2319,7 +2325,8 @@ end
 
 function check_artifacts_downloaded(
         pkg_root::String;
-        platform::AbstractPlatform = HostPlatform(), selector_project::Union{Nothing, String} = nothing,
+        pkg_uuid::Union{Nothing, UUID} = nothing, platform::AbstractPlatform = HostPlatform(),
+        selector_project::Union{Nothing, String} = nothing,
         env_key::Union{Nothing, UInt} = nothing, run_selectors::Bool = true
     )
     # Without running the selector there is no way to know which artifacts it would pick,
@@ -2327,7 +2334,7 @@ function check_artifacts_downloaded(
     # the selector, so a missing selection is corrected there.
     run_selectors || !has_artifact_selector(pkg_root) || return true
     collected_artifacts = try
-        collect_artifacts(pkg_root; platform, selector_project, env_key)
+        collect_artifacts(pkg_root; pkg_uuid, platform, selector_project, env_key)
     catch err
         err isa ProcessFailedException || rethrow()
         # Dependencies may be missing, particularly during a status check. Report the
@@ -4569,7 +4576,7 @@ function is_package_downloaded(
     sourcepath = source_path(manifest_file, pkg)
     sourcepath === nothing && return false
     isdir(sourcepath) || return false
-    check_artifacts_downloaded(sourcepath; platform, run_selectors) || return false
+    check_artifacts_downloaded(sourcepath; pkg_uuid = pkg.uuid, platform, run_selectors) || return false
     return true
 end
 
