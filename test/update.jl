@@ -307,7 +307,7 @@ end
     end
     # make sure that we preserve the state of packages which are not the target
     isolate(loaded_depot = true) do
-        Pkg.add(url = "https://github.com/00vareladavid/Unregistered.jl")
+        Pkg.add(url = UNREGISTERED_URL)
         Pkg.develop("Example")
         Pkg.add(name = "JSON", version = "0.18.0")
         Pkg.add("Markdown")
@@ -435,7 +435,7 @@ end
     end
     # pinning to an arbitrary version should check for unregistered packages
     isolate(loaded_depot = true) do
-        Pkg.add(url = "https://github.com/00vareladavid/Unregistered.jl")
+        Pkg.add(url = UNREGISTERED_URL)
         @test_throws PkgError(
             "unable to pin unregistered package `Unregistered [dcb67f36]` to an arbitrary version"
         ) Pkg.pin(name = "Unregistered", version = "0.1.0")
@@ -459,7 +459,7 @@ end
     end
     # package tracking repo
     isolate(loaded_depot = true) do
-        Pkg.add(url = "https://github.com/00vareladavid/Unregistered.jl")
+        Pkg.add(url = UNREGISTERED_URL)
         Pkg.pin("Unregistered")
         Pkg.dependencies(unregistered_uuid) do pkg
             @test !pkg.is_tracking_registry
@@ -540,11 +540,11 @@ end
     end
     # free should error when called on packages tracking unregistered packages
     isolate(loaded_depot = true) do
-        Pkg.add(url = "https://github.com/00vareladavid/Unregistered.jl")
+        Pkg.add(url = UNREGISTERED_URL)
         @test_throws PkgError("unable to free unregistered package `Unregistered [dcb67f36]`") Pkg.free("Unregistered")
     end
     isolate(loaded_depot = true) do
-        Pkg.develop(url = "https://github.com/00vareladavid/Unregistered.jl")
+        Pkg.develop(url = UNREGISTERED_URL)
         @test_throws PkgError("unable to free unregistered package `Unregistered [dcb67f36]`") Pkg.free("Unregistered")
     end
     # free updates the registry, the package may have been registered since the last update (#3546)

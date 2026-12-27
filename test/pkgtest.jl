@@ -65,7 +65,7 @@ end
             Pkg.activate(path)
             inside_test_sandbox() do
                 Pkg.dependencies(unregistered_uuid) do pkg
-                    @test pkg.git_source == "https://github.com/00vareladavid/Unregistered.jl"
+                    @test pkg.git_source == UNREGISTERED_URL
                     @test !pkg.is_tracking_registry
                 end
             end
@@ -89,7 +89,7 @@ end
             inside_test_sandbox() do
                 Pkg.dependencies(unregistered_uuid) do pkg
                     @test !pkg.is_tracking_registry
-                    @test pkg.git_source == "https://github.com/00vareladavid/Unregistered.jl"
+                    @test pkg.git_source == UNREGISTERED_URL
                 end
             end
         end

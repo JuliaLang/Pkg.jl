@@ -14,7 +14,7 @@ export temp_pkg_dir, cd_tempdir, isinstalled, write_build, with_current_env,
     git_init_package, add_this_pkg, TEST_SIG, TEST_PKG, isolate, LOADED_DEPOT,
     list_tarball_files, recursive_rm_cov_files, copy_this_pkg_cache, make_file_url,
     http_server, stalling_http_server, run_in_subprocess, packages_loaded_since,
-    depot_path_string
+    depot_path_string, UNREGISTERED_URL
 
 # The cache directory is shared between the test-runner main process and its
 # worker processes: the first process to include this file creates the
@@ -559,6 +559,24 @@ function git_init_package(tmp, path)
     return pkgpath
 end
 
+# A repository of the package `Unregistered`, with the tags `0.1.0` and `0.2.0`
+# The manifests in `test_packages` contain the tree hash of `0.2.0`
+function git_init_unregistered_package(tmp)
+    pkgpath = git_init_package(tmp, joinpath(@__DIR__, "test_packages", "Unregistered"))
+    LibGit2.with(LibGit2.GitRepo(pkgpath)) do repo
+        LibGit2.branch!(repo, "master") # whatever `init.defaultBranch` is
+        LibGit2.tag_create(repo, "0.1.0", LibGit2.head_oid(repo); sig = TEST_SIG, msg = "Version 0.1.0")
+        # 0.2.0 depends on Example
+        project_file = joinpath(pkgpath, "Project.toml")
+        project = replace(read(project_file, String), "version = \"0.1.0\"" => "version = \"0.2.0\"")
+        write(project_file, project, "Example = \"$(TEST_PKG.uuid)\"\n")
+        LibGit2.add!(repo, "Project.toml")
+        commit = LibGit2.commit(repo, "Version 0.2.0"; author = TEST_SIG, committer = TEST_SIG)
+        LibGit2.tag_create(repo, "0.2.0", commit; sig = TEST_SIG, msg = "Version 0.2.0")
+    end
+    return pkgpath
+end
+
 # `path` is a copy of a test fixture, as a file or a directory. The fixtures are
 # read-only in an installed Julia and `cp` preserves that.
 function ensure_test_package_user_writable(path)
@@ -586,6 +604,13 @@ end
 
 function copy_test_package(tmpdir::String, name::String; use_pkg = true)
     target = copy_test_fixture(joinpath(@__DIR__, "test_packages", name), joinpath(tmpdir, name))
+    # Fixtures that track `Unregistered` by url use the local repository
+    for (root, _, files) in walkdir(target), file in files
+        endswith(file, ".toml") || continue
+        path = joinpath(root, file)
+        content = read(path, String)
+        contains(content, "<UNREGISTERED_URL>") && write(path, replace(content, "<UNREGISTERED_URL>" => UNREGISTERED_URL))
+    end
     use_pkg || return target
 
     # The known Pkg UUID, and whatever UUID we're currently using for testing
@@ -730,6 +755,12 @@ function make_file_url(path)
         path = "/" * path
     end
     return "file://$(path)"
+end
+
+# Created by the first process that includes this file, like `CACHE_DIRECTORY`
+const UNREGISTERED_URL = let path = joinpath(CACHE_DIRECTORY, "Unregistered")
+    isdir(path) || git_init_unregistered_package(CACHE_DIRECTORY)
+    make_file_url(path)
 end
 
 # Test files share worker processes, so a package loaded by one test file stays loaded for

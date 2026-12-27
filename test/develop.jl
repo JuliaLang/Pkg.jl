@@ -333,7 +333,7 @@ end
     end
     # develop tries to resolve from the manifest
     isolate(loaded_depot = true) do
-        remote_url = "https://github.com/00vareladavid/Unregistered.jl"
+        remote_url = UNREGISTERED_URL
         Pkg.add(Pkg.PackageSpec(url = remote_url))
         Pkg.develop("Unregistered")
         Pkg.dependencies(unregistered_uuid) do pkg

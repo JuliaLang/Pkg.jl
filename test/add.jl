@@ -92,7 +92,7 @@ pngjll_uuid = UUID("b53b4c65-9356-5827-b1ea-8c7a1a84506f")
             @test isdir(Pkg.Types.add_repo_cache_path(pkg.git_source))
         end
         # Also check that unregistered packages are installed properly.
-        Pkg.add(url = "https://github.com/00vareladavid/Unregistered.jl")
+        Pkg.add(url = UNREGISTERED_URL)
         Pkg.dependencies(unregistered_uuid) do pkg
             @test isdir(pkg.source)
             @test isdir(Pkg.Types.add_repo_cache_path(pkg.git_source))
@@ -451,9 +451,9 @@ end
     end
     # It should be possible to switch branches by reusing the URL.
     isolate(loaded_depot = true) do
-        Pkg.add(url = "https://github.com/00vareladavid/Unregistered.jl", rev = "0.2.0")
+        Pkg.add(url = UNREGISTERED_URL, rev = "0.2.0")
         Pkg.dependencies(unregistered_uuid) do pkg
-            @test pkg.git_source == "https://github.com/00vareladavid/Unregistered.jl"
+            @test pkg.git_source == UNREGISTERED_URL
             @test !pkg.is_tracking_registry
             @test pkg.git_revision == "0.2.0"
             # We check that we have the correct branch by checking its dependencies.
@@ -462,7 +462,7 @@ end
         # Now we refer to it by name so to check that we reuse the URL.
         Pkg.add(name = "Unregistered", rev = "0.1.0")
         Pkg.dependencies(unregistered_uuid) do pkg
-            @test pkg.git_source == "https://github.com/00vareladavid/Unregistered.jl"
+            @test pkg.git_source == UNREGISTERED_URL
             @test !pkg.is_tracking_registry
             @test pkg.git_revision == "0.1.0"
             # We check that we have the correct branch by checking its dependencies.
@@ -810,7 +810,7 @@ end
     # Now we test packages added by URL.
     isolate(loaded_depot = true) do
         # Details: `master` is past `0.1.0`
-        Pkg.add(url = "https://github.com/00vareladavid/Unregistered.jl", rev = "0.1.0")
+        Pkg.add(url = UNREGISTERED_URL, rev = "0.1.0")
         Pkg.dependencies(unregistered_uuid) do pkg
             @test pkg.name == "Unregistered"
             @test isdir(pkg.source)

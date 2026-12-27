@@ -11,7 +11,7 @@ Example = "d359f271-ef68-451f-b4fc-6b43e571086c"
 
 [sources]
 Example = {url = "https://github.com/JuliaLang/Pkg.jl", subdir = "test/test_packages/Example"}
-Unregistered = {url = "https://github.com/00vareladavid/Unregistered.jl", rev = "1b7a462"}
+Unregistered = {url = "<UNREGISTERED_URL>", rev = "0.2.0"}
 
 [targets]
 test = ["Example"]
