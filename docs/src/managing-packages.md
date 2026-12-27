@@ -216,6 +216,12 @@ These are the same as giving the repository URL with `#mybranch`, `#025cf7e` and
 !!! compat "Julia 1.13"
     Links to pull requests require at least Julia 1.13.
 
+A pull request can also be given by its number, for example `Example#123`, for registered and unregistered packages.
+A branch, tag or commit with that name takes precedence.
+
+!!! compat "Julia 1.14"
+    Giving only the number of a pull request requires at least Julia 1.14.
+
 If you want to add a package using the SSH-based `git` protocol, you have to use quotes because the URL contains a `@`. For example,
 ```julia-repl
 (@v{{VERSION}}) pkg> add "git@github.com:fredrikekre/ImportMacros.jl.git"

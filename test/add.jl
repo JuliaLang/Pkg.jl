@@ -770,6 +770,52 @@ end
             @test isfile(joinpath(Pkg.dependencies()[empty_package].source, "test", "runtests.jl"))
         end
     end
+    # A number that is not a branch, tag or commit is taken as a pull request (#3187)
+    Sys.which("git") !== nothing && for use_cli_git in (false, true)
+        isolate(loaded_depot = true) do;
+            mktempdir() do tempdir
+                empty_package = UUID("26187899-7657-4a90-a2f6-e79e0214bedc")
+                path = git_init_package(tempdir, joinpath(@__DIR__, "test_packages", "EmptyPackage"))
+                git = `git -C $path -c user.name=TEST -c user.email=TEST@TEST.COM`
+                main_tree = readchomp(`$git rev-parse HEAD^\{tree\}`)
+                write(joinpath(path, "pr.txt"), "pull request\n")
+                run(`$git add pr.txt`)
+                pr_tree = readchomp(`$git write-tree`)
+                pr_commit = readchomp(`$git commit-tree $pr_tree -p HEAD -m pr`)
+                for n in (12, 34, 56, 123456)
+                    run(`$git update-ref refs/pull/$n/head $pr_commit`)
+                end
+                run(`$git reset -q --hard`)
+                run(`$git branch 34`)
+                run(`$git tag 56`)
+                withenv("JULIA_PKG_USE_CLI_GIT" => use_cli_git) do
+                    for (rev, git_revision, tree) in (
+                            ("12", "pull/12/head", pr_tree), ("123456", "pull/123456/head", pr_tree),
+                            ("34", "34", main_tree), ("56", "56", main_tree),
+                        )
+                        Pkg.add(url = path, rev = rev)
+                        info = Pkg.dependencies()[empty_package]
+                        @test info.git_revision == git_revision
+                        @test info.tree_hash == tree
+                    end
+                    @test_throws "Did not find a branch, tag, commit or pull request `99`" Pkg.add(url = path, rev = "99")
+                    # not in `[sources]`, whose rev has to match the one in the manifest
+                    write(
+                        joinpath(tempdir, "Project.toml"), """
+                        [deps]
+                        EmptyPackage = "$empty_package"
+                        [sources]
+                        EmptyPackage = {url = $(repr(path)), rev = "12"}
+                        """
+                    )
+                    Pkg.activate(tempdir)
+                    @test_throws "Did not find rev 12" Pkg.resolve()
+                    Pkg.add(url = path, rev = "12")
+                    @test Pkg.project().sources["EmptyPackage"]["rev"] == "pull/12/head"
+                end
+            end
+        end
+    end
     # A repo containing a git submodule gives a clear error (#708)
     Sys.which("git") !== nothing && isolate(loaded_depot = true) do;
         mktempdir() do tempdir

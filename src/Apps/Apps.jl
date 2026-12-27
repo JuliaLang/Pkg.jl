@@ -467,7 +467,7 @@ function _add(pkg::PackageSpec; updating::Bool = false)
     if pkg.repo.source !== nothing || pkg.repo.rev !== nothing
         entry = Pkg.API.manifest_info(ctx.env.manifest, pkg.uuid)
         pkg = update_package_add(ctx, pkg, entry, false)
-        new = handle_repo_add!(ctx, pkg)
+        new = handle_repo_add!(ctx, pkg; allow_pr_number = !updating)
     else
         pkgs = [pkg]
         Pkg.Operations.registry_resolve!(ctx.registries, pkgs)
