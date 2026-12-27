@@ -838,6 +838,35 @@ end
     end
 end
 
+# When a package can be installed neither from the package server nor with git, both errors are shown
+@testset "add: errors from the package server are reported (#2590)" begin
+    reg_uuid, pkg_uuid = "e9fceed0-5623-4384-aff0-6db4c442647a", "c5f1542f-b8aa-45da-ab42-05303d706c66"
+    server = http_server() do sock, target
+        if target == "/registries"
+            body = "/registry/$reg_uuid/$("1"^40)\n"
+            write(sock, "HTTP/1.1 200 OK\r\nContent-Length: $(sizeof(body))\r\nConnection: close\r\n\r\n$body")
+        else
+            write(sock, "HTTP/1.1 403 Forbidden\r\nContent-Length: 0\r\nConnection: close\r\n\r\n")
+        end
+    end
+    try
+        isolate(linked_reg = false) do
+            regpath = joinpath(DEPOT_PATH[1], "registries", "Foo")
+            mkpath(joinpath(regpath, "Private"))
+            write(joinpath(regpath, "Registry.toml"), "name = \"Foo\"\nuuid = \"$reg_uuid\"\n\n[packages]\n$pkg_uuid = { name = \"Private\", path = \"Private\" }\n")
+            repo = make_file_url(joinpath(DEPOT_PATH[1], "does_not_exist"))
+            write(joinpath(regpath, "Private", "Package.toml"), "name = \"Private\"\nuuid = \"$pkg_uuid\"\nrepo = \"$repo\"\n")
+            write(joinpath(regpath, "Private", "Versions.toml"), "[\"0.1.0\"]\ngit-tree-sha1 = \"$("2"^40)\"\n")
+            withenv("JULIA_PKG_SERVER" => server.url) do
+                @test_throws r"does_not_exist.*/package/.*403"s Pkg.add("Private")
+                @test_throws r"failed to get tarball.*/package/.*403"s Pkg.add("Private"; use_only_tarballs_for_downloads = true)
+            end
+        end
+    finally
+        server.close()
+    end
+end
+
 @testset "add: dependencies of other environments" begin
     isolate(loaded_depot = true) do;
         mktempdir() do tempdir
