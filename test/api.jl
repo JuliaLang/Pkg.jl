@@ -291,6 +291,37 @@ import .FakeTerminals.FakeTerminal
 
         end
     end
+    # cache files are made for the path of the active project as given, not its realpath (#4957)
+    isolate() do;
+        cd_tempdir() do tmp
+            Pkg.generate(joinpath("real", "SymlinkedProj"))
+            try
+                symlink("real", "link"; dir_target = true)
+            catch err
+                @info "Skipping symlinked project test, could not create a symlink" err
+                return
+            end
+            Pkg.activate(joinpath("link", "SymlinkedProj"))
+            Pkg.precompile()
+            @test Base.isprecompiled(Base.identify_package("SymlinkedProj"))
+
+            # The realpath is used when only that leads to the manifest of the workspace, or to a
+            # package at a relative path
+            mkpath(joinpath("workspace", "member"))
+            write(joinpath("workspace", "Project.toml"), "[workspace]\nprojects = [\"member\"]\n")
+            write(joinpath("workspace", "member", "Project.toml"), "")
+            Pkg.generate(joinpath("real", "RelativeDep"))
+            for (project, link) in ((joinpath("workspace", "member"), "member"), (joinpath("real", "SymlinkedProj"), "proj"))
+                symlink(project, link; dir_target = true)
+                Pkg.activate(project)
+                Pkg.develop(path = joinpath("real", "RelativeDep"))
+                Pkg.activate(link)
+                Pkg.precompile()
+                Pkg.activate(project)
+                @test Base.isprecompiled(Base.identify_package("RelativeDep"))
+            end
+        end
+    end
     # ignoring circular deps, to avoid deadlock
     isolate() do;
         cd_tempdir() do tmp

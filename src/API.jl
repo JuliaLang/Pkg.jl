@@ -1408,6 +1408,20 @@ function get_or_make_pkgspec(pkgspecs::Vector{PackageSpec}, ctx::Context, uuid)
     end
 end
 
+# Whether loading finds the environment `env`, which is known by its realpath, through
+# `project_file`. With symlinks it can miss the workspace manifest of a linked member, or
+# packages at a relative path outside of the linked directory.
+function is_loadable_as(env::EnvCache, project_file::String)
+    safe_realpath(project_file) == env.project_file || return false
+    manifest_file = Base.project_file_manifest_path(project_file)
+    manifest_file === nothing && return !isfile(env.manifest_file)
+    safe_realpath(manifest_file) == safe_realpath(env.manifest_file) || return false
+    source(file, entry) = safe_realpath(normpath(joinpath(dirname(file), entry.path)))
+    return all(values(env.manifest)) do entry
+        entry.path === nothing || source(manifest_file, entry) == source(env.manifest_file, entry)
+    end
+end
+
 function precompile(
         ctx::Context, pkgs::Vector{PackageSpec}; internal_call::Bool = false,
         strict::Bool = false, warn_loaded = true, already_instantiated = false, timing::Bool = false,
@@ -1459,7 +1473,15 @@ function precompile(
     end
     pkgids = Base.PkgId[Base.PkgId(pkg.uuid, pkg.name) for pkg in pkgs]
 
-    return activate(dirname(ctx.env.project_file)) do
+    # `ctx.env.project_file` is a realpath. Keep the path the project is active under since cache
+    # files are only valid for the source paths they were made with.
+    active_project = Base.active_project()
+    project = if active_project !== nothing && is_loadable_as(ctx.env, active_project)
+        active_project
+    else
+        ctx.env.project_file
+    end
+    return activate(project) do
         # Since JuliaLang/julia#62970 the driver in Base is compiled for a single
         # `IOContext{IO}` and takes `ctx.io` as is. Before that it specialized on the
         # stream, and only the unwrapped variants come precompiled, apart from a pipe,
