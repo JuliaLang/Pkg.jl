@@ -323,6 +323,12 @@ In this case, the workspaces are "merged" with a single manifest being stored al
 !!! compat
     Workspaces require Julia 1.12+.
 
+!!! warning "Workspace projects behind symbolic links"
+    Julia finds the manifest of a workspace by searching the parent directories of the active project
+    for the root project. If a project in a workspace is activated through a symbolic link located
+    outside the workspace, that search fails and loading packages errors as if they were not installed.
+    Activate the real path instead, e.g. `Pkg.activate(realpath("symlink/to/project"))`.
+
 ### The `[extras]` section (legacy)
 
 !!! warning
