@@ -274,8 +274,11 @@ function fetch(io::IO, repo::LibGit2.GitRepo, @nospecialize(remoteurl::Union{Not
                 push!(args, remoteurl, only(refspecs))
                 cmd = `git $args`
                 errbuf = IOBuffer()
+                # Let ssh prompt for a key passphrase on Windows (#4986): git redirects its stdin and
+                # stdout, so stderr is all that connects it to the console
+                git_stderr = Sys.iswindows() && stderr isa Base.TTY ? stderr : errbuf
                 try
-                    run(pipeline(cmd; stdout = devnull, stderr = errbuf))
+                    run(pipeline(cmd; stdout = devnull, stderr = git_stderr))
                 catch err
                     git_err = strip(String(take!(errbuf)))
                     msg = "The command $(cmd) failed, error: $err"
