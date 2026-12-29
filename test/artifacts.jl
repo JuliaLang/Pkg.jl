@@ -619,11 +619,26 @@ end
         # registered version is installed must not run its selector, which would
         # execute outside any resolved environment. The environment does not change,
         # so the installation check afterwards reuses the cached selection.
-        Pkg.offline()
+        requests = String[]
+        server = http_server() do sock, target
+            push!(requests, target)
+            write(sock, "HTTP/1.1 200 OK\r\nContent-Length: 0\r\nConnection: close\r\n\r\n")
+        end
+        old_offline = Pkg.OFFLINE_MODE[]
         try
-            Pkg.update()
+            withenv("JULIA_PKG_SERVER" => server.url) do
+                Pkg.offline(true)
+                Pkg.resolve()
+                Pkg.update()
+                @test isempty(requests)
+
+                Pkg.offline(false)
+                Pkg.resolve()
+                @test requests == ["/registries"]
+            end
         finally
-            Pkg.offline(false)
+            Pkg.offline(old_offline)
+            server.close()
         end
         @test Pkg.dependencies()[Base.UUID(pkg_uuid)].version == v"0.1.0"
         @test selector_runs() == 1
