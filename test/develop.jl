@@ -294,6 +294,36 @@ end
     end
 end
 
+@testset "develop through a symlinked depot (#2007)" begin
+    isolate(loaded_depot = true) do
+        mktempdir() do dir
+            depot = mkpath(joinpath(dir, "nested", "real depot"))
+            link = joinpath(dir, "link")
+            symlink(depot, link; dir_target = true)
+            project = mkpath(joinpath(link, "environments", "test"))
+            cd(dir) do
+                Pkg.generate("Outside")
+                for env in (project, joinpath(link, "environments", "new"))
+                    Pkg.activate(env)
+                    Pkg.develop(path = "Outside")
+                    @test Base.find_package("Outside") == abspath("Outside", "src", "Outside.jl")
+                end
+                alias = joinpath("link", "environments", "new", "alias")
+                symlink(abspath("Outside"), alias; dir_target = true)
+                Pkg.develop(path = alias)
+                @test Pkg.Types.Context().env.project.sources["Outside"]["path"] == "alias"
+                @test Base.samefile(Base.find_package("Outside"), abspath("Outside", "src", "Outside.jl"))
+            end
+            cd(depot) do
+                Pkg.generate("Inside")
+                Pkg.develop(path = "Inside")
+                @test Base.samefile(Base.find_package("Inside"), abspath("Inside", "src", "Inside.jl"))
+                @test normpath(Pkg.Types.Context().env.project.sources["Inside"]["path"]) == joinpath("..", "..", "Inside")
+            end
+        end
+    end
+end
+
 @testset "develop: package state changes" begin
     # Developing an existing package which is tracking the registry should just override.
     isolate(loaded_depot = true) do

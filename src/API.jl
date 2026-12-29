@@ -254,12 +254,19 @@ end
 
 # Normalize relative paths from user input (pwd-relative) to internal representation (manifest-relative)
 # This ensures all relative paths in Pkg are consistently relative to the manifest file
-function normalize_package_paths!(ctx::Context, pkgs::Vector{PackageSpec})
+function normalize_package_paths!(ctx::Context, pkgs::Vector{PackageSpec}; active_project = nothing)
+    manifest_dir = dirname(ctx.env.manifest_file)
+    active_dir = active_project === nothing ? nothing : dirname(active_project)
+    aliased = active_dir !== nothing && active_dir != manifest_dir && safe_realpath(active_dir) == manifest_dir
     for pkg in pkgs
         if pkg.repo.source !== nothing && !isurl(pkg.repo.source) && !isabspath(pkg.repo.source)
             # User provided a relative path (relative to pwd), convert to manifest-relative
             absolute_path = abspath(pkg.repo.source)
-            pkg.repo.source = Types.relative_project_path(ctx.env.manifest_file, absolute_path)
+            path = Types.relative_project_path(aliased ? active_project : ctx.env.manifest_file, absolute_path)
+            if aliased && safe_realpath(abspath(active_dir, path)) != safe_realpath(absolute_path)
+                path = absolute_path
+            end
+            pkg.repo.source = path
         end
     end
     return
@@ -300,7 +307,7 @@ function develop(
         end
     end
 
-    normalize_package_paths!(ctx, pkgs)
+    normalize_package_paths!(ctx, pkgs; active_project = Base.active_project())
 
     new_git = handle_repos_develop!(ctx, pkgs, shared)
 
