@@ -3356,7 +3356,9 @@ function add(
     # load manifest data
     pkg_entries = Tuple{PackageSpec, Union{PackageEntry, Nothing}, Bool}[]
     for (i, pkg) in pairs(pkgs)
-        delete!(ctx.env.project.weakdeps, pkg.name)
+        if target == :deps
+            delete!(ctx.env.project.weakdeps, pkg.name)
+        end
         entry = manifest_info(ctx.env.manifest, pkg.uuid)
         is_dep = any(uuid -> uuid == pkg.uuid, [uuid for (name, uuid) in ctx.env.project.deps])
         push!(pkg_entries, (pkg, entry, is_dep))
