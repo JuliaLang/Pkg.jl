@@ -756,6 +756,57 @@ end
     end
 end
 
+@testset "add and update a registry on a branch (#3918)" begin
+    for cli_git in (false, true)
+        cli_git && Sys.which("git") === nothing && continue
+        temp_pkg_dir(; linked_reg = false) do dir
+            setup_test_registries(dir)
+            upstream = joinpath(dir, "RegistryFoo1")
+            url = make_file_url(upstream)
+            branch = "bb2/bb2"
+            installed = joinpath(depots1(), "registries", "RegistryFoo")
+            function advance_branch(content)
+                return LibGit2.with(LibGit2.GitRepo(upstream)) do repo
+                    default = LibGit2.headname(repo)
+                    LibGit2.branch!(repo, branch)
+                    write(joinpath(upstream, "README.md"), content)
+                    LibGit2.add!(repo, "README.md")
+                    commit = LibGit2.commit(repo, content; author = TEST_SIG, committer = TEST_SIG)
+                    LibGit2.branch!(repo, default)
+                    return commit
+                end
+            end
+            withenv("JULIA_PKG_USE_CLI_GIT" => cli_git, "JULIA_PKG_SERVER" => "") do
+                first_commit = advance_branch("first")
+                pkgstr("registry add \"$url#$branch\"")
+                LibGit2.with(LibGit2.GitRepo(installed)) do repo
+                    @test Pkg.GitTools.geturl(repo) == url
+                    @test LibGit2.headname(repo) == branch
+                    @test LibGit2.head_oid(repo) == first_commit
+                end
+
+                next_commit = advance_branch("second")
+                @test_logs Registry.update("RegistryFoo"; io = devnull, update_cooldown = Second(0))
+                LibGit2.with(LibGit2.GitRepo(installed)) do repo
+                    @test LibGit2.head_oid(repo) == next_commit
+                end
+                @test read(joinpath(installed, "README.md"), String) == "second"
+
+                # A tag would leave the registry detached and prevent future updates.
+                Registry.rm("RegistryFoo"; io = devnull)
+                LibGit2.with(LibGit2.GitRepo(upstream)) do repo
+                    LibGit2.tag_create(repo, "v1", first_commit; sig = TEST_SIG)
+                end
+                @test_throws PkgError Registry.add(; url, branch = "v1", io = devnull)
+                @test !ispath(installed)
+            end
+        end
+    end
+    @test_throws PkgError("A registry branch requires a repository URL.") Registry.add(branch = "testing")
+    @test_throws r"Specify the registry branch separately" Registry.add(url = "https://example.com/Registry.git#testing")
+    @test_throws PkgError("The registry branch name cannot be empty.") pkgstr("registry add https://example.com/Registry.git#")
+end
+
 @testset "update of a shallow git registry" begin
     # Registries are cloned with depth 1 and updated with depth-1 fetches. In
     # a shallow clone the new tip is then disconnected from the local HEAD, so

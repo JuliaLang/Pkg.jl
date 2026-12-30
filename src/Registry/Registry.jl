@@ -57,22 +57,25 @@ mutable struct RegistrySpec
     # otherwise it is the path where the registry is installed
     path::Union{String, Nothing}
     linked::Union{Bool, Nothing}
+    branch::Union{String, Nothing}
 end
+RegistrySpec(name, uuid, url, path, linked) = RegistrySpec(name, uuid, url, path, linked, nothing)
 RegistrySpec(name::AbstractString) = RegistrySpec(name = name)
 RegistrySpec(;
     name::Union{AbstractString, Nothing} = nothing, uuid::Union{AbstractString, UUID, Nothing} = nothing,
-    url::Union{AbstractString, Nothing} = nothing, path::Union{AbstractString, Nothing} = nothing, linked::Union{Bool, Nothing} = nothing
+    url::Union{AbstractString, Nothing} = nothing, path::Union{AbstractString, Nothing} = nothing, linked::Union{Bool, Nothing} = nothing,
+    branch::Union{AbstractString, Nothing} = nothing
 ) =
-    RegistrySpec(name, isa(uuid, AbstractString) ? UUID(string(uuid)) : uuid, url, path, linked)
+    RegistrySpec(name, isa(uuid, AbstractString) ? UUID(string(uuid)) : uuid, url, path, linked, branch)
 
 # Documented in REPLMode/command_declarations.jl
 add(reg::Union{AbstractString, RegistrySpec}; kwargs...) = add([reg]; kwargs...)
 add(regs::Vector{<:AbstractString}; kwargs...) = add(RegistrySpec[RegistrySpec(name = name) for name in regs]; kwargs...)
-function add(; name = nothing, uuid = nothing, url = nothing, path = nothing, linked = nothing, kwargs...)
-    return if all(isnothing, (name, uuid, url, path, linked))
+function add(; name = nothing, uuid = nothing, url = nothing, path = nothing, linked = nothing, branch = nothing, kwargs...)
+    return if all(isnothing, (name, uuid, url, path, linked, branch))
         add(RegistrySpec[]; kwargs...)
     else
-        add([RegistrySpec(; name, uuid, url, path, linked)]; kwargs...)
+        add([RegistrySpec(; name, uuid, url, path, linked, branch)]; kwargs...)
     end
 end
 function add(regs::Vector{RegistrySpec}; io::IO = stderr_f(), depots::Union{String, Vector{String}} = depots())
@@ -182,6 +185,7 @@ end
 function populate_known_registries_with_urls!(registries::Vector{RegistrySpec})
     known_registries = DEFAULT_REGISTRIES # TODO: Some way to add stuff here?
     for reg in registries, known in known_registries
+        reg.branch === nothing || continue # use the explicitly requested git repository
         if reg.uuid !== nothing
             if reg.uuid === known.uuid
                 reg.url = known.url
@@ -275,7 +279,33 @@ function archive_format_to_extension(filepath::AbstractString)::String
     end
 end
 
+function clone_registry(io::IO, reg::RegistrySpec, dest::String)
+    header = "registry from $(repr(reg.url))"
+    if reg.branch !== nothing
+        header *= " on branch $(repr(reg.branch))"
+    end
+    # Retry transient connection failures. Only the tip of the branch is needed.
+    clone = retry(GitTools.clone, delays = fill(1.0, 5), check = (s, e) -> isa(e, LibGit2.GitError))
+    LibGit2.with(clone(io, reg.url, dest; header, depth = 1, branch = something(reg.branch, ""))) do repo
+        # git clone --branch also accepts tags, which leave a detached HEAD that cannot be updated.
+        if reg.branch !== nothing && LibGit2.headname(repo) != reg.branch
+            Pkg.Types.pkgerror("Could not check out registry branch $(repr(reg.branch)).")
+        end
+    end
+    return
+end
+
 function download_registries(io::IO, regs::Vector{RegistrySpec}, depots::Union{String, Vector{String}} = depots())
+    for reg in regs
+        if reg.branch !== nothing
+            reg.url === nothing && Pkg.Types.pkgerror("A registry branch requires a repository URL.")
+            isempty(reg.branch) && Pkg.Types.pkgerror("The registry branch name cannot be empty.")
+        end
+        if reg.url !== nothing && occursin('#', reg.url) && Pkg.isurl(reg.url)
+            url, branch = split(reg.url, '#'; limit = 2)
+            Pkg.Types.pkgerror("Specify the registry branch separately as `url = $(repr(url)), branch = $(repr(branch))`.")
+        end
+    end
     # Use the first depot as the target
     target_depot = depots1(depots)
     populate_known_registries_with_urls!(regs)
@@ -288,7 +318,7 @@ function download_registries(io::IO, regs::Vector{RegistrySpec}, depots::Union{S
         reachable_uuids = map(r -> r.uuid, reachable_registries(; depots))
         filter!(r -> !in(r.uuid, reachable_uuids), regs)
 
-        registry_urls = pkg_server_registry_urls()
+        registry_urls = nothing
         for reg in regs
             if reg.path !== nothing && reg.url !== nothing
                 Pkg.Types.pkgerror(
@@ -299,7 +329,11 @@ function download_registries(io::IO, regs::Vector{RegistrySpec}, depots::Union{S
                     """
                 )
             end
-            url = get(registry_urls, reg.uuid, nothing)
+            # A package server snapshot cannot select a Git branch.
+            url = if reg.branch === nothing && reg.uuid !== nothing
+                registry_urls === nothing && (registry_urls = pkg_server_registry_urls())
+                get(registry_urls, reg.uuid, nothing)
+            end
             if url !== nothing && registry_read_from_tarball()
                 tmp = tempname(mkpath(registry_staging_dir(regdir)))
                 try
@@ -367,10 +401,7 @@ function download_registries(io::IO, regs::Vector{RegistrySpec}, depots::Union{S
                         save_registry_update_log(registry_update_log)
                         return
                     elseif reg.url !== nothing # clone from url
-                        # retry to help spurious connection issues, particularly on CI
-                        # Use shallow clone (depth=1) for registries since we only need the latest state
-                        repo = retry(GitTools.clone, delays = fill(1.0, 5), check = (s, e) -> isa(e, LibGit2.GitError))(io, reg.url, tmp; header = "registry from $(repr(reg.url))", depth = 1)
-                        LibGit2.close(repo)
+                        clone_registry(io, reg, tmp)
                     else
                         Pkg.Types.pkgerror("no path or url specified for registry")
                     end

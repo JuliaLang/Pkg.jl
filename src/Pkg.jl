@@ -390,7 +390,7 @@ const redo = API.redo
 
 """
     RegistrySpec(name::String)
-    RegistrySpec(; name, uuid, url, path)
+    RegistrySpec(; name, uuid, url, path, branch)
 
 A `RegistrySpec` is a representation of a registry with various metadata, much like
 [`PackageSpec`](@ref).
@@ -399,6 +399,7 @@ This includes:
   * The `name` of the registry.
   * The registry's unique `uuid`.
   * The `url` to the registry.
+  * An optional Git `branch` to track when adding a registry by URL.
   * A local `path`.
 
 Most registry functions in Pkg take a `Vector` of `RegistrySpec` and do the operation

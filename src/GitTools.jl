@@ -160,7 +160,10 @@ function auth_hint(err::LibGit2.GitError)
         or set `JULIA_PKG_USE_CLI_GIT=true` to use the `git` command line client and its credential helpers."
 end
 
-function clone(io::IO, url, source_path; @nospecialize(header::Union{Nothing, AbstractString} = nothing), credentials = nothing, isbare = false, depth::Integer = 0, kwargs...)
+function clone(
+        io::IO, url, source_path; @nospecialize(header::Union{Nothing, AbstractString} = nothing),
+        credentials = nothing, isbare = false, depth::Integer = 0, branch::AbstractString = "", kwargs...
+    )
     url = String(url)::String
     source_path = String(source_path)::String
     @assert !isdir(source_path) || isempty(readdir(source_path))
@@ -183,6 +186,7 @@ function clone(io::IO, url, source_path; @nospecialize(header::Union{Nothing, Ab
             args = ["--quiet"]
             depth > 0 && push!(args, "--depth=$depth")
             isbare && push!(args, "--bare")
+            isempty(branch) || push!(args, "--branch=$branch")
             push!(args, url, source_path)
             cmd = `git clone $args`
             try
@@ -207,7 +211,7 @@ function clone(io::IO, url, source_path; @nospecialize(header::Union{Nothing, Ab
             if depth > 0
                 try
                     # `LibGit2.clone` stores the credentials in `callbacks`, so pass a copy in case we retry
-                    return LibGit2.clone(url, source_path; callbacks = copy(callbacks), credentials, isbare, depth, kwargs...)
+                    return LibGit2.clone(url, source_path; callbacks = copy(callbacks), credentials, isbare, depth, branch, kwargs...)
                 catch err
                     is_shallow_fallback_error(err) || rethrow()
                     @debug "Shallow clone of `$url` failed, retrying with a full clone" exception = err
@@ -215,7 +219,7 @@ function clone(io::IO, url, source_path; @nospecialize(header::Union{Nothing, Ab
                     mkpath(source_path)
                 end
             end
-            return LibGit2.clone(url, source_path; callbacks, credentials, isbare, kwargs...)
+            return LibGit2.clone(url, source_path; callbacks, credentials, isbare, branch, kwargs...)
         end
     catch err
         rm(source_path; force = true, recursive = true)
