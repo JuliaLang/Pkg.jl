@@ -19,6 +19,12 @@ A custom registry can be added with the `registry add` command
 from the Pkg REPL. Usually this will be done with a URL to the
 registry.
 
+To track a specific Git branch, append `#` and the branch name to the URL.
+For example, `registry add https://example.com/Registry.git#testing/next`
+checks out `testing/next`. Subsequent `registry up` commands follow that branch.
+The equivalent API call is
+`Pkg.Registry.add(url = "https://example.com/Registry.git", branch = "testing/next")`.
+
 If a custom registry has been installed causing the `General` registry
 to not be automatically installed, it is easy to add it manually:
 

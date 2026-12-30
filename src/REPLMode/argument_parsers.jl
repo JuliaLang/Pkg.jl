@@ -484,7 +484,7 @@ function parse_registry(word::AbstractString; add = false)::RegistrySpec
         registry.uuid = UUID(something(m.captures[2]))
     elseif add
         # Guess it is a url then
-        registry.url = String(word)
+        registry.url, registry.branch = extract_url_revision(String(word))
     else
         pkgerror("`$word` cannot be parsed as a registry")
     end

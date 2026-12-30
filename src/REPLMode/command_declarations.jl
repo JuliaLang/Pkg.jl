@@ -1159,14 +1159,19 @@ compound_declarations = [
                 added, i.e. the General registry and the registries served by the configured package server.
                 """,
                 :repl => """
+                    Append `#branch` to a Git URL to track a specific registry branch.
+
                     **Examples**
                     ```
                     pkg> registry add General
                     pkg> registry add https://www.my-custom-registry.com
+                    pkg> registry add https://www.my-custom-registry.com#staging
                     pkg> registry add
                     ```
                     """,
                 :api => """
+                    Use `Pkg.Registry.add(url = "...", branch = "staging")` to track a specific Git branch.
+
                     # Examples
                     ```julia
                     Pkg.Registry.add("General")
