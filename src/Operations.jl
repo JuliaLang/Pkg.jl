@@ -1334,7 +1334,8 @@ function resolve_versions!(
             if pkg.uuid in keys(fixed)
                 deps_fixed = Dict{String, UUID}()
                 for dep in keys(fixed[pkg.uuid].requires)
-                    # Only include deps that are actually in the manifest
+                    # Weak requirements constrain resolution without making a dependency direct.
+                    dep in fixed[pkg.uuid].weak && continue
                     dep in pkgs_uuids || continue
                     deps_fixed[names[dep]] = dep
                 end
