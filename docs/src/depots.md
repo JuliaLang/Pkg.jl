@@ -17,6 +17,40 @@ the depots when packages are removed after a delay. However you may want to manu
 remove old `.julia/compiled/` subdirectories if you have any that reside for older Julia
 versions that you no longer use (hence have not been run to tidy themselves up).
 
+## Recovering from a damaged user depot
+
+If you suspect a problem with your user depot, you can test the same project
+with a fresh depot. In a new terminal, set `JULIA_DEPOT_PATH` to an empty
+directory as described below, keeping the trailing path separator. Start
+Julia with `--project=/path/to/project`, run `using Pkg; Pkg.instantiate()`,
+and retry the operation that failed. This requires access to the project's
+package sources and artifacts, including any private registries it uses.
+Close that terminal to return to your usual depot.
+
+### Repairing a single package installation
+
+If loading a package fails because one of its source files is missing or damaged,
+check the path in the error. Run `first(DEPOT_PATH)` in Julia to locate your user
+depot. For example, if the error points into `packages/Example/Ab123/src/` in
+that depot, close Julia and move the entire `packages/Example/Ab123` directory
+to a backup location outside the depot. Other versions of Example can stay in place.
+
+From the directory containing the affected environment's `Project.toml` and
+`Manifest.toml`, run:
+
+```sh
+julia --project=. -e "using Pkg; Pkg.instantiate()"
+```
+
+Pkg restores the missing installation at the revision recorded in the manifest.
+This may require network access. Start Julia with the same project and try
+loading the package again.
+
+Keep the scope of the repair narrow. In particular, a path-tracked package
+(such as one checked out with `dev`) may contain unpublished work. If the
+error points into that checkout, recover the file from version control or a
+backup. Instantiating the environment uses the checkout as it stands.
+
 ## Configuring the depot path with `JULIA_DEPOT_PATH`
 
 The depot path can be configured using the `JULIA_DEPOT_PATH` environment variable,
