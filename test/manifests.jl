@@ -944,4 +944,39 @@ end
     end
 end
 
+@testset "extras compat does not add direct dependencies to the manifest" begin
+    isolate() do
+        mktempdir() do dir
+            mkpath(joinpath(dir, "src"))
+            write(joinpath(dir, "src", "Foo.jl"), "module Foo end")
+            write(
+                joinpath(dir, "Project.toml"), """
+                name = "Foo"
+                uuid = "11111111-2222-4333-8444-555555555555"
+                version = "0.1.0"
+
+                [deps]
+                REPL = "3fa0cd96-eef1-5676-8a61-b3b8758bbffb"
+
+                [compat]
+                InteractiveUtils = "1"
+                REPL = "1"
+                julia = "1.10"
+
+                [extras]
+                InteractiveUtils = "b77e0a4c-d291-57a0-90e8-8db25a27a240"
+
+                [targets]
+                test = ["InteractiveUtils"]
+                """
+            )
+            Pkg.activate(dir; io = devnull)
+            Pkg.resolve(; io = devnull)
+            manifest = TOML.parsefile(joinpath(dir, "Manifest.toml"))
+            @test manifest["deps"]["Foo"][1]["deps"] == ["REPL"]
+            @test Pkg.is_manifest_current(dir)
+        end
+    end
+end
+
 end # module
