@@ -1,6 +1,6 @@
 module GCTests
 
-using Test, UUIDs
+using Test, UUIDs, Dates
 import ..Pkg
 using TOML
 using ..Utils
@@ -212,6 +212,222 @@ end
                 new_process()
             end
         end
+    end
+end
+
+# Ensure usage logs are synchronized and malformed entries are handled conservatively.
+@testset "usage logs" begin
+    # Check usage-file transactions handle missing files and serialize updates.
+    isolate() do
+        @test_throws ArgumentError (
+            Pkg.Types.with_usage_file(tempname(); create = false, malformed = :error) do _
+                error("a missing usage file should not invoke its callback")
+            end
+        )
+
+        inside_lock = Threads.Atomic{Int}(0)
+        overlaps = Threads.Atomic{Int}(0)
+        lock_file = tempname()
+        @sync for _ in 1:8
+            Threads.@spawn Pkg.Types.with_usage_file(lock_file; create = true, malformed = :replace) do _
+                if Threads.atomic_add!(inside_lock, 1) != 0
+                    Threads.atomic_add!(overlaps, 1)
+                end
+                yield()
+                Threads.atomic_sub!(inside_lock, 1)
+            end
+        end
+        @test overlaps[] == 0
+
+        write(lock_file, "invalid = [")
+        @test_throws Pkg.Types.PkgError (
+            Pkg.Types.with_usage_file(lock_file; create = false, malformed = :error) do _
+                error("a malformed usage file should not invoke its callback")
+            end
+        )
+        @test read(lock_file, String) == "invalid = ["
+        @test_logs (:warn, r"Failed to parse usage file") begin
+            Pkg.Types.with_usage_file(lock_file; create = true, malformed = :replace) do usage
+                usage["repaired"] = [Dict("time" => now())]
+            end
+        end
+        @test haskey(TOML.parsefile(lock_file), "repaired")
+
+        source_file = tempname()
+        touch(source_file)
+        mkpath(Pkg.logdir())
+        for filename in ("manifest_usage.toml", "artifact_usage.toml")
+            usage_path = joinpath(Pkg.logdir(), filename)
+            write(usage_path, "invalid = [")
+            @test_logs(
+                (:warn, r"Failed to parse usage file"),
+                Pkg.Types.write_env_usage(source_file, filename),
+            )
+            @test haskey(TOML.parsefile(usage_path), source_file)
+
+            # Invalid records are kept as used now, and do not affect the valid ones
+            valid = Dict("path$i" => [Dict("time" => DateTime(2020, 1, i))] for i in 1:10)
+            invalid = Dict("invalid1" => "not an array", "invalid2" => ["not a table"])
+            open(io -> TOML.print(io, merge(valid, invalid)), usage_path, "w")
+            @test_logs(
+                (:warn, r"missing `time` entry"), (:warn, r"missing `time` entry"),
+                Pkg.Types.write_env_usage(source_file, filename),
+            )
+            usage = TOML.parsefile(usage_path)
+            @test issubset(valid, usage)
+            for path in ("invalid1", "invalid2", source_file)
+                @test only(usage[path])["time"] > DateTime(2020, 2)
+            end
+        end
+
+        usage_file = joinpath(Pkg.logdir(), "scratch_usage.toml")
+        first_scratch = joinpath(Pkg.depots1(), "scratchspaces", "uuid", "first")
+        second_scratch = joinpath(Pkg.depots1(), "scratchspaces", "uuid", "second")
+        first_parent = tempname()
+        new_parents = [tempname() for _ in 1:8]
+        other_parent = tempname()
+        open(usage_file, "w") do io
+            TOML.print(
+                io,
+                Dict(
+                    first_scratch => [
+                        Dict(
+                            "time" => now(),
+                            "parent_projects" => [first_parent],
+                        ),
+                    ],
+                    second_scratch => [
+                        Dict(
+                            "time" => now(),
+                            "parent_projects" => [other_parent],
+                        ),
+                    ],
+                );
+                sorted = true
+            )
+        end
+
+        @sync for parent in new_parents
+            Threads.@spawn Pkg.Operations.write_scratch_usage(first_scratch, parent)
+        end
+
+        usage = TOML.parsefile(usage_file)
+        @test Set(only(usage[first_scratch])["parent_projects"]) == Set([first_parent; new_parents])
+        @test only(usage[second_scratch])["parent_projects"] == [other_parent]
+    end
+
+    # Check GC safely condenses manifest and artifact usage logs.
+    isolate() do
+        mkpath(Pkg.logdir())
+        unused_path = tempname()
+        for filename in ("manifest_usage.toml", "artifact_usage.toml")
+            open(joinpath(Pkg.logdir(), filename), "w") do io
+                TOML.print(io, Dict(unused_path => [Dict("time" => now())]))
+            end
+        end
+
+        Pkg.gc(io = devnull)
+
+        @test isempty(TOML.parsefile(joinpath(Pkg.logdir(), "manifest_usage.toml")))
+        @test isempty(TOML.parsefile(joinpath(Pkg.logdir(), "artifact_usage.toml")))
+    end
+
+    # Check GC keeps files whose usage records are structurally invalid.
+    for filename in ("manifest_usage.toml", "artifact_usage.toml")
+        isolate() do
+            mkpath(Pkg.logdir())
+            usage_file = joinpath(Pkg.logdir(), filename)
+            source_file = tempname()
+            touch(source_file)
+            open(usage_file, "w") do io
+                TOML.print(io, Dict(source_file => "not an array of usage records"))
+            end
+
+            @test_logs (:warn, r"missing `time` entry") match_mode = :any Pkg.gc(io = devnull)
+
+            @test haskey(only(TOML.parsefile(usage_file)[source_file]), "time")
+        end
+    end
+
+    # Check GC repairs a missing timestamp without deleting the scratchspace.
+    isolate() do
+        scratch = joinpath(Pkg.depots1(), "scratchspaces", "uuid", "hash")
+        mkpath(scratch)
+        parent = tempname()
+        touch(parent)
+        mkpath(Pkg.logdir())
+        usage_file = joinpath(Pkg.logdir(), "scratch_usage.toml")
+        open(usage_file, "w") do io
+            TOML.print(io, Dict(scratch => [Dict("parent_projects" => [parent])]))
+        end
+
+        @test_logs (:warn, r"missing `time` entry") Pkg.gc(io = devnull)
+
+        @test isdir(scratch)
+        @test haskey(only(TOML.parsefile(usage_file)[scratch]), "time")
+    end
+
+    # Check GC repairs an invalid timestamp without deleting the scratchspace.
+    isolate() do
+        scratch = joinpath(Pkg.depots1(), "scratchspaces", "uuid", "hash")
+        mkpath(scratch)
+        parent = tempname()
+        touch(parent)
+        mkpath(Pkg.logdir())
+        usage_file = joinpath(Pkg.logdir(), "scratch_usage.toml")
+        open(usage_file, "w") do io
+            TOML.print(
+                io,
+                Dict(scratch => [Dict("time" => "not a timestamp", "parent_projects" => [parent])])
+            )
+        end
+
+        @test_logs (:warn, r"invalid `time` entry") Pkg.gc(io = devnull)
+
+        @test isdir(scratch)
+        @test haskey(only(TOML.parsefile(usage_file)[scratch]), "time")
+    end
+
+    # Check GC preserves a scratchspace when its parents cannot be decoded.
+    isolate() do
+        scratch = joinpath(Pkg.depots1(), "scratchspaces", "uuid", "hash")
+        mkpath(scratch)
+        mkpath(Pkg.logdir())
+        usage_file = joinpath(Pkg.logdir(), "scratch_usage.toml")
+        open(usage_file, "w") do io
+            TOML.print(io, Dict(scratch => [Dict("time" => now())]))
+        end
+
+        @test_logs (:warn, r"invalid `parent_projects` entry") Pkg.gc(io = devnull)
+
+        @test isdir(scratch)
+        @test !haskey(only(TOML.parsefile(usage_file)[scratch]), "parent_projects")
+
+        parent = tempname()
+        touch(parent)
+        @test_logs(
+            (:warn, r"invalid `parent_projects` entry"),
+            Pkg.Operations.write_scratch_usage(scratch, parent),
+        )
+        @test only(TOML.parsefile(usage_file)[scratch])["parent_projects"] == [parent]
+    end
+
+    # Check GC errors and preserves scratchspaces and the log when the usage TOML cannot be parsed.
+    isolate() do
+        scratch = joinpath(Pkg.depots1(), "scratchspaces", "uuid", "hash")
+        mkpath(scratch)
+        mkpath(Pkg.logdir())
+        usage_file = joinpath(Pkg.logdir(), "scratch_usage.toml")
+        write(usage_file, "invalid = [")
+
+        @test_throws "The usage log `$usage_file` is malformed" Pkg.gc(io = devnull)
+
+        @test isdir(scratch)
+        @test read(usage_file, String) == "invalid = ["
+
+        # Recording another scratchspace must not discard the log either
+        @test_logs (:warn, r"Failed to record usage") Pkg.Operations.write_scratch_usage(joinpath(Pkg.depots1(), "other"), tempname())
+        @test read(usage_file, String) == "invalid = ["
     end
 end
 
