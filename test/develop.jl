@@ -520,6 +520,31 @@ end
     end
 end
 
+@testset "all developed packages with a missing path are reported (#3233)" begin
+    temp_pkg_dir() do project_path
+        cd_tempdir() do tmpdir
+            for name in ("A", "B")
+                Pkg.generate(name; io = devnull)
+            end
+            Pkg.activate("A")
+            Pkg.develop(path = "B"; io = devnull)
+            Pkg.activate("env")
+            Pkg.develop([Pkg.PackageSpec(path = "A"), Pkg.PackageSpec(path = "B")]; io = devnull)
+            mkdir("moved")
+            mv("A", joinpath("moved", "A"))
+            mv("B", joinpath("moved", "B"))
+            @test_throws r"expected package `B .*other packages.*`A .*in one command.*`pkg> free B A`"s Pkg.develop(path = joinpath("moved", "A"))
+            @test_throws r"expected package `A .*other packages.*`B .*in one command.*`pkg> free A B`"s Pkg.develop(path = joinpath("moved", "B"))
+            # follow the advice
+            Pkg.develop([Pkg.PackageSpec(path = joinpath("moved", "A")), Pkg.PackageSpec(path = joinpath("moved", "B"))]; io = devnull)
+            @test all(info -> isdir(info.source), values(Pkg.dependencies()))
+            mv("moved", "moved_again")
+            Pkg.rm([Pkg.PackageSpec("A"), Pkg.PackageSpec("B")]; mode = Pkg.PKGMODE_MANIFEST, io = devnull)
+            @test isempty(Pkg.dependencies())
+        end
+    end
+end
+
 @testset "issue #1066: package with colliding name/uuid exists in project" begin
     temp_pkg_dir() do project_path
         cd_tempdir() do tmpdir
