@@ -1,6 +1,6 @@
 module AddTests
 
-using Test, UUIDs
+using Test, UUIDs, TOML
 import ..Pkg, LibGit2
 using Pkg.Types: PkgError
 using Pkg.Resolve: ResolverError
@@ -1595,6 +1595,21 @@ end
             rm("Manifest.toml")
             msg = conflict(() -> Pkg.add(name = "Example", version = "0.5.3"; io = devnull))
             @test occursin("Example@0.5.3 (requested) and project compatibility", msg)
+        end
+    end
+end
+
+@testset "add preserves weak dependencies in extras" begin
+    isolate() do
+        for targets in ((:weakdeps, :extras), (:extras, :weakdeps))
+            Pkg.activate(; temp = true)
+            for target in targets
+                Pkg.add("Dates"; target, io = devnull)
+            end
+            project = TOML.parsefile(Base.active_project())
+            @test get(get(project, "weakdeps", Dict()), "Dates", nothing) == "ade2ca70-3891-5945-98fb-dc099432e06a"
+            @test get(get(project, "extras", Dict()), "Dates", nothing) == "ade2ca70-3891-5945-98fb-dc099432e06a"
+            @test !haskey(get(project, "deps", Dict()), "Dates")
         end
     end
 end
