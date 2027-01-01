@@ -792,8 +792,11 @@ end
         while true
             sock = accept(server)
             @async begin
+                request = readline(sock)
                 while !isempty(rstrip(readline(sock))) end
-                write(sock, "HTTP/1.1 403 Forbidden\\r\\nContent-Length: 0\\r\\nConnection: close\\r\\n\\r\\n")
+                status = occursin("NeedsLogin", request) ?
+                    "401 Unauthorized\\r\\nWWW-Authenticate: Basic realm=\\"test\\"" : "403 Forbidden"
+                write(sock, "HTTP/1.1 \$status\\r\\nContent-Length: 0\\r\\nConnection: close\\r\\n\\r\\n")
                 close(sock)
             end
         end
@@ -803,6 +806,15 @@ end
             port = parse(Int, readline(server))
             url = "http://127.0.0.1:$port/Private.jl"
             @test_throws r"403.*personal access token"s Pkg.add(url = url)
+
+            # Without a terminal a missing credential is an error: nobody can answer a prompt (#3611)
+            # The user name keeps credential helpers from finding, and then erasing, a real credential.
+            url = "http://pkgtest@127.0.0.1:$port/NeedsLogin.jl"
+            withenv("GCM_INTERACTIVE" => "never", "GIT_TERMINAL_PROMPT" => "0") do
+                redirect_stdin(devnull) do
+                    @test_throws r"authentication methods have failed.*personal access token"s Pkg.add(url = url)
+                end
+            end
         finally
             kill(server, Base.SIGKILL)
         end

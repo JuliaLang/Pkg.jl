@@ -160,6 +160,15 @@ function auth_hint(err::LibGit2.GitError)
         or set `JULIA_PKG_USE_CLI_GIT=true` to use the `git` command line client and its credential helpers."
 end
 
+# Without a terminal nobody can answer a credential prompt. On Windows the prompt is a dialog, which
+# then blocks forever (#3611).
+function without_unanswerable_prompt(credentials)
+    if stdin isa Base.TTY || isinteractive() || credentials isa LibGit2.CredentialPayload
+        return credentials
+    end
+    return LibGit2.CredentialPayload(credentials; allow_prompt = false)
+end
+
 function clone(io::IO, url, source_path; @nospecialize(header::Union{Nothing, AbstractString} = nothing), credentials = nothing, isbare = false, depth::Integer = 0, kwargs...)
     url = String(url)::String
     source_path = String(source_path)::String
@@ -203,11 +212,12 @@ function clone(io::IO, url, source_path; @nospecialize(header::Union{Nothing, Ab
                 LibGit2.Callbacks()
             end
             mkpath(source_path)
+            payload = without_unanswerable_prompt(credentials)
             # Only pass depth if shallow clones are supported and depth > 0
             if depth > 0
                 try
                     # `LibGit2.clone` stores the credentials in `callbacks`, so pass a copy in case we retry
-                    return LibGit2.clone(url, source_path; callbacks = copy(callbacks), credentials, isbare, depth, kwargs...)
+                    return LibGit2.clone(url, source_path; callbacks = copy(callbacks), credentials = payload, isbare, depth, kwargs...)
                 catch err
                     is_shallow_fallback_error(err) || rethrow()
                     @debug "Shallow clone of `$url` failed, retrying with a full clone" exception = err
@@ -215,7 +225,7 @@ function clone(io::IO, url, source_path; @nospecialize(header::Union{Nothing, Ab
                     mkpath(source_path)
                 end
             end
-            return LibGit2.clone(url, source_path; callbacks, credentials, isbare, kwargs...)
+            return LibGit2.clone(url, source_path; callbacks, credentials = payload, isbare, kwargs...)
         end
     catch err
         rm(source_path; force = true, recursive = true)
@@ -284,17 +294,18 @@ function fetch(io::IO, repo::LibGit2.GitRepo, @nospecialize(remoteurl::Union{Not
                 end
             end
         else
+            payload = without_unanswerable_prompt(credentials)
             # Only pass depth if shallow clones are supported and depth > 0
             if depth > 0
                 try
                     # `LibGit2.fetch` stores the credentials in `callbacks`, so pass a copy in case we retry
-                    return LibGit2.fetch(repo; remoteurl, callbacks = copy(callbacks), credentials, refspecs, depth, kwargs...)
+                    return LibGit2.fetch(repo; remoteurl, callbacks = copy(callbacks), credentials = payload, refspecs, depth, kwargs...)
                 catch err
                     is_shallow_fallback_error(err) || rethrow()
                     @debug "Shallow fetch from `$remoteurl` failed, retrying with a full fetch" exception = err
                 end
             end
-            return LibGit2.fetch(repo; remoteurl, callbacks, credentials, refspecs, kwargs...)
+            return LibGit2.fetch(repo; remoteurl, callbacks, credentials = payload, refspecs, kwargs...)
         end
     catch err
         err isa LibGit2.GitError || rethrow()
