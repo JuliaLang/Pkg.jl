@@ -307,9 +307,10 @@ end
                     Pkg.develop([Pkg.PackageSpec(path = joinpath(dir, "Outer")), Pkg.PackageSpec(path = joinpath(dir, "Inner"))])
 
                     # A compat entry for something that is not a dependency
-                    open(joinpath(dir, "Inner", "Project.toml"), "a") do io
-                        println(io, "\n[compat]\nLazyArtifacts = \"1\"")
-                    end
+                    project_file = joinpath(dir, "Inner", "Project.toml")
+                    project = TOML.parsefile(project_file)
+                    project["compat"]["LazyArtifacts"] = "1"
+                    Pkg.Types.write_project(project, project_file)
                     @test Pkg.is_manifest_current(Pkg.Types.Context()) === true
                     Pkg.status(io = IOBuffer())
                     # `Inner` stays in the manifest as a dependency of `Outer`
