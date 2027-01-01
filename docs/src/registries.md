@@ -89,6 +89,9 @@ pkg> registry up
     Updating registry at `~/.julia/registries/General.toml`
 ```
 
+Only registries in the first depot of `DEPOT_PATH` are updated. A warning is shown if a registry that is used
+from another depot is outdated.
+
 Registries automatically update once per session when a package operation is performed so it
 rarely has to be done manually.
 
