@@ -9,7 +9,14 @@ struct StdlibInfo
 
     deps::Vector{UUID}
     weakdeps::Vector{UUID}
+
+    # compat on the (weak)deps
+    compat::Dict{UUID, VersionSpec}
 end
+
+# HistoricalStdlibVersions.jl does not supply compat
+StdlibInfo(name, uuid, version, deps, weakdeps) =
+    StdlibInfo(name, uuid, version, deps, weakdeps, Dict{UUID, VersionSpec}())
 
 const DictStdLibs = Dict{UUID, StdlibInfo}
 

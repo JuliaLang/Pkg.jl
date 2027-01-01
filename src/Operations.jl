@@ -1512,7 +1512,17 @@ function deps_graph(
                     push!(deps_set, other_uuid)
                 end
                 stdlib_deps[vrange] = deps_set
-                stdlib_compat[vrange] = Dict{UUID, VersionSpec}()
+
+                # Respect the compat of the stdlib on packages that are resolved from a registry.
+                # The stdlibs ship together, so their compat on each other is of no interest.
+                stdlib_compat_entries = Dict{UUID, VersionSpec}()
+                stdlib_weak_compat_entries = Dict{UUID, VersionSpec}()
+                for (dep_uuid, spec) in stdlib_info.compat
+                    haskey(stdlibs_for_julia_version, dep_uuid) && continue
+                    entries = dep_uuid in stdlib_info.weakdeps ? stdlib_weak_compat_entries : stdlib_compat_entries
+                    entries[dep_uuid] = spec
+                end
+                stdlib_compat[vrange] = stdlib_compat_entries
 
                 if !isempty(stdlib_info.weakdeps)
                     weak_deps_set = Set{UUID}()
@@ -1522,7 +1532,7 @@ function deps_graph(
                         push!(all_weak_uuids, other_uuid)
                     end
                     stdlib_weak_deps[vrange] = weak_deps_set
-                    stdlib_weak_compat[vrange] = Dict{UUID, VersionSpec}()
+                    stdlib_weak_compat[vrange] = stdlib_weak_compat_entries
                 end
 
                 all_deps_compressed[uuid] = [stdlib_deps]
@@ -4537,7 +4547,6 @@ function status_compat_info(pkg::PackageSpec, env::EnvCache, regs::Vector{Regist
     # Check compatibility bounds imposed by dependents.
     isnothing(dependents) && (dependents = manifest_dependents_map(manifest; weakdeps = true))
     for dep_uuid in get(dependents, pkg.uuid, ())
-        is_stdlib(dep_uuid) && continue
         dep_pkg = get(manifest, dep_uuid, nothing)
         isnothing(dep_pkg) && continue
         if !is_tracking_registry(dep_pkg)
@@ -4548,8 +4557,12 @@ function status_compat_info(pkg::PackageSpec, env::EnvCache, regs::Vector{Regist
             max_version in get_compat(read_project(file), pkg.name) || push!(packages_holding_back, dep_pkg.name)
             continue
         end
-        dep_pkg.version === nothing && continue
-        spec = get(registered_compat(regs, dep_uuid, dep_pkg.version), pkg.uuid, nothing)
+        if is_stdlib(dep_uuid)
+            spec = get(stdlib_infos()[dep_uuid].compat, pkg.uuid, nothing)
+        else
+            dep_pkg.version === nothing && continue
+            spec = get(registered_compat(regs, dep_uuid, dep_pkg.version), pkg.uuid, nothing)
+        end
         spec === nothing || max_version in spec || push!(packages_holding_back, dep_pkg.name)
     end
 

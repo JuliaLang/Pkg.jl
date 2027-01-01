@@ -596,9 +596,18 @@ function load_stdlib()
             push!(UPGRADABLE_STDLIBS_UUIDS, UUID(uuid))
             continue
         end
-        deps = UUID.(values(get(project, "deps", Dict{String, Any}())))
-        weakdeps = UUID.(values(get(project, "weakdeps", Dict{String, Any}())))
-        stdlib[UUID(uuid)] = StdlibInfo(name, Base.UUID(uuid), version, deps, weakdeps)
+        deps_dict = get(project, "deps", Dict{String, Any}())::Dict{String, Any}
+        weakdeps_dict = get(project, "weakdeps", Dict{String, Any}())::Dict{String, Any}
+        deps = UUID.(values(deps_dict))
+        weakdeps = UUID.(values(weakdeps_dict))
+        # The julia compat is left out: a bundled stdlib always goes with the running Julia
+        compat = Dict{UUID, VersionSpec}()
+        for (dep_name, spec) in get(project, "compat", Dict{String, Any}())::Dict{String, Any}
+            dep_uuid = get(deps_dict, dep_name, get(weakdeps_dict, dep_name, nothing))
+            dep_uuid === nothing && continue
+            compat[UUID(dep_uuid::String)] = semver_spec(spec::String)
+        end
+        stdlib[UUID(uuid)] = StdlibInfo(name, Base.UUID(uuid), version, deps, weakdeps, compat)
     end
     return stdlib
 end
